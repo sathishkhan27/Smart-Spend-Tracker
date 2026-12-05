@@ -60,6 +60,16 @@ export function contribution(d: TxData | undefined | null): Contribution | null 
   };
 }
 
+/**
+ * True when an update leaves a transaction's contribution to the monthly
+ * stats unchanged (e.g. a dedupe merge, payee fill-in, or a timestamp), so
+ * the -old/+new stat writes would cancel out and can be skipped.
+ */
+export function sameContribution(a: Contribution | null, b: Contribution | null): boolean {
+  if (!a || !b) return a === b;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** Builds a Firestore merge payload; `inc` wraps numbers in FieldValue.increment. */
 export function statDelta(c: Contribution, sign: 1 | -1, inc: (n: number) => unknown): Record<string, unknown> {
   const amount = c.inflow + c.outflow;

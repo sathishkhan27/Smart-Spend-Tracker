@@ -20,7 +20,7 @@ class TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final local = AppClock.toLocal(tx.transactionDate);
-    final muted = tx.status == TxStatus.failed || tx.isInternalTransfer;
+    final muted = tx.status == TxStatus.failed || tx.status == TxStatus.duplicate || tx.isInternalTransfer;
     final amountColor = muted ? context.secondaryText : (tx.isInflow ? AppColors.income : context.text.bodyLarge?.color);
     return InkWell(
       onTap: () => context.push(Routes.transaction(tx.transactionId)),
@@ -88,7 +88,7 @@ class TransactionTile extends StatelessWidget {
                 style: context.text.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: amountColor,
-                  decoration: tx.status == TxStatus.failed ? TextDecoration.lineThrough : null,
+                  decoration: tx.status == TxStatus.failed || tx.status == TxStatus.duplicate ? TextDecoration.lineThrough : null,
                 ),
               ),
               const SizedBox(height: 2),

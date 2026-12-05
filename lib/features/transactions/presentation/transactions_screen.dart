@@ -370,6 +370,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ),
             if (_error != null && _items.isEmpty)
               SliverFillRemaining(hasScrollBody: false, child: ErrorView(_error!, onRetry: _reload))
+            else if (_items.isEmpty && _loading)
+              // First page loading: rows shaped like the list.
+              const SliverToBoxAdapter(child: SkeletonList(rows: 8, padding: EdgeInsets.fromLTRB(16, 4, 16, 120)))
             else if (_items.isEmpty && !_loading)
               const SliverFillRemaining(
                 hasScrollBody: false,
@@ -388,11 +391,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     if (i == _items.length) {
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
-                        child: Center(
-                          child: _loading
-                              ? const CircularProgressIndicator()
-                              : Text(_hasMore ? '' : 'End of list', style: TextStyle(color: context.secondaryText)),
-                        ),
+                        child: _loading
+                            // Next page loading.
+                            ? const SkeletonList(rows: 2, headers: false)
+                            : Center(child: Text(_hasMore ? '' : 'End of list', style: TextStyle(color: context.secondaryText))),
                       );
                     }
                     final t = _items[i];

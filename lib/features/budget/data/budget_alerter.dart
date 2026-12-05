@@ -13,7 +13,8 @@ import '../../workspace/domain/workspace.dart';
 import '../domain/budget.dart';
 
 /// Checks this month's spending against the user's monthly budget after a
-/// sync and alerts once at 80% and once when the budget is crossed. What was
+/// sync and alerts once per month at each stage (30%, 50%, 70%, 80%, 90%
+/// and over budget), with advice on reducing spending. What was
 /// already sent is kept on the user's profile (`budgetAlerts`: month → %), so
 /// the user's other phones don't repeat it.
 class BudgetAlerter {
@@ -47,7 +48,7 @@ class BudgetAlerter {
       await db.collection('users').doc(uid).set({
         'budgetAlerts': {month: due},
       }, SetOptions(merge: true));
-      final msg = status.message(currency: currency, monthLabel: Fmt.month(start));
+      final msg = status.message(currency: currency, monthLabel: Fmt.month(start), daysLeft: BudgetStatus.daysLeft(start, n));
       await local.show(kind: NotificationKind.budget, title: msg.title, body: msg.body, route: Routes.budget, tag: 'budget', id: 1002);
       await inbox.add(uid, title: msg.title, body: msg.body, type: NotificationKind.budget.type, route: Routes.budget);
     } catch (e, s) {

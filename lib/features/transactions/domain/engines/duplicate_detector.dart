@@ -6,6 +6,7 @@ import '../../../../core/utils/app_clock.dart';
 
 import '../transaction.dart';
 import 'raw_message.dart';
+import 'transaction_parser.dart';
 import '../transaction_enums.dart';
 
 /// Minimal shape needed to compare two financial events.
@@ -47,7 +48,8 @@ class DedupeCandidate {
         dateUtc: dateUtc,
         referenceNumber: referenceNumber ?? other.referenceNumber,
         maskedAccount: maskedAccount ?? other.maskedAccount,
-        counterparty: counterparty ?? other.counterparty,
+        // A shop name beats a QR label ("Paytm QR ••1011").
+        counterparty: preferPayee(counterparty, other.counterparty),
         sourceMessageIds: sourceMessageIds,
         sources: {...sources, ...other.sources}.toList(),
         bankName: bankName ?? other.bankName,
@@ -65,6 +67,14 @@ class DedupeCandidate {
   final List<TxSource> sources;
   final String? bankName;
   final PaymentMode? paymentMode;
+}
+
+/// The better of two payee names for one payment: a real name over a QR
+/// label ("Paytm QR ••1011"), otherwise the one already set.
+String? preferPayee(String? current, String? incoming) {
+  if (current == null) return incoming;
+  if (incoming != null && TransactionParser.isQrLabel(current) && !TransactionParser.isQrLabel(incoming)) return incoming;
+  return current;
 }
 
 enum DuplicateKind { none, sameMessage, sameEvent }
@@ -141,13 +151,19 @@ class DuplicateDetector {
           a.transactionDate.difference(b.transactionDate).abs() <= const Duration(minutes: 2);
     }
 
-    // Preferred copy first: more sources, user-corrected, has a reference
+    // Preferred copy first: a real (success) record over one marked
+    // duplicate / failed, then more sources, user-corrected, has a reference
     // number, then oldest.
     int rank(FinancialTransaction a, FinancialTransaction b) {
+      final byStatus = (b.status == TxStatus.success ? 1 : 0).compareTo(a.status == TxStatus.success ? 1 : 0);
+      if (byStatus != 0) return byStatus;
       final bySources = b.sources.length.compareTo(a.sources.length);
       if (bySources != 0) return bySources;
       final byCorrected = (b.categoryConfidence >= 1 ? 1 : 0).compareTo(a.categoryConfidence >= 1 ? 1 : 0);
       if (byCorrected != 0) return byCorrected;
+      // A shop name (from the SMS) over a QR label.
+      final byName = (TransactionParser.isQrLabel(a.counterparty) ? 1 : 0).compareTo(TransactionParser.isQrLabel(b.counterparty) ? 1 : 0);
+      if (byName != 0) return byName;
       final byRef = (b.referenceNumber != null ? 1 : 0).compareTo(a.referenceNumber != null ? 1 : 0);
       if (byRef != 0) return byRef;
       return a.createdAt.compareTo(b.createdAt);

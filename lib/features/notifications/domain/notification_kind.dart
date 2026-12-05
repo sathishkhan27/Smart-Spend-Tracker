@@ -10,9 +10,10 @@ import '../../../core/theme/app_colors.dart';
 enum NotificationChannel {
   transactions('ss_transactions_v2', 'Transactions', 'New debits and credits detected from SMS or email', high: true),
   reminders('ss_reminders_v2', 'Payment reminders', 'Bills, EMIs and subscriptions due in 2 days, tomorrow or today', high: true),
-  alerts('ss_alerts_v2', 'Important alerts', 'Overdue payments, unusual spending and budget alerts', high: true),
+  alerts('ss_alerts_v2', 'Important alerts', 'Overdue payments, unusual spending, budget and savings-plan alerts', high: true),
   workspace('ss_workspace_v2', 'Workspace activity', 'Transactions added by members of your shared workspace'),
-  sync('ss_sync', 'Sync status', 'Background sync results', silent: true);
+  sync('ss_sync', 'Sync status', 'Background sync results', silent: true),
+  tips('ss_tips', 'Money tips', 'Daily spending limits, progress and saving tips');
 
   /// Raw resource (android/app/src/main/res/raw/notification_ding.mp3).
   static const sound = 'notification_ding';
@@ -39,6 +40,8 @@ enum NotificationKind {
   overdue('overdue', 'Overdue', Icons.error_rounded, AppColors.expense, NotificationChannel.alerts),
   unusual('unusual', 'Alert', Icons.trending_up_rounded, Color(0xFFEB6834), NotificationChannel.alerts),
   budget('budget', 'Budget', Icons.account_balance_wallet_rounded, AppColors.expense, NotificationChannel.alerts),
+  savings('savings', 'Savings plan', Icons.savings_rounded, AppColors.income, NotificationChannel.alerts),
+  tip('tip', 'Money tip', Icons.tips_and_updates_rounded, AppColors.income, NotificationChannel.tips),
   uncategorized('uncategorized', 'Needs review', Icons.help_outline_rounded, Color(0xFF7B8495), NotificationChannel.transactions),
   workspace('workspace', 'Workspace', Icons.groups_rounded, Color(0xFF6250D6), NotificationChannel.workspace),
   sync('sync', 'Sync', Icons.cloud_done_rounded, AppColors.income, NotificationChannel.sync),
@@ -55,8 +58,8 @@ enum NotificationKind {
   NotificationFilter get filter => switch (this) {
         upcoming || overdue => NotificationFilter.reminders,
         transaction || uncategorized || workspace => NotificationFilter.transactions,
-        unusual || budget || syncFailed => NotificationFilter.alerts,
-        sync => NotificationFilter.all,
+        unusual || budget || savings || syncFailed => NotificationFilter.alerts,
+        sync || tip => NotificationFilter.all,
       };
 
   static NotificationKind fromType(String? type) => switch (type) {
@@ -64,6 +67,8 @@ enum NotificationKind {
         'overdue' => overdue,
         'unusual' => unusual,
         'budget' => budget,
+        'savings' => savings,
+        'tip' => tip,
         'uncategorized' => uncategorized,
         'workspace' => workspace,
         'sync' => sync,

@@ -18,6 +18,7 @@ import 'core/widgets/common.dart';
 import 'features/notifications/data/sync_announcer.dart';
 import 'features/onboarding/presentation/permission_intro.dart';
 import 'features/notifications/presentation/foreground_alert_host.dart';
+import 'features/security/presentation/app_lock_gate.dart';
 import 'features/sync/data/background_sync.dart';
 import 'features/sync/data/connected_accounts_repository.dart';
 import 'features/sync/data/sync_service.dart';
@@ -42,7 +43,8 @@ class SmartSpendApp extends ConsumerWidget {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.1)),
-          child: ConnectivityBanner(child: ForegroundAlertHost(child: SessionEffects(child: child ?? const SizedBox()))),
+          // App lock (fingerprint / screen lock) covers everything when on.
+          child: AppLockGate(child: ConnectivityBanner(child: ForegroundAlertHost(child: SessionEffects(child: child ?? const SizedBox())))),
         );
       },
     );
@@ -248,6 +250,22 @@ class _SessionEffectsState extends ConsumerState<SessionEffects> with WidgetsBin
     unawaited(BackgroundSync.schedule().catchError((Object e) => ErrorHandler.log(e, null, 'schedule')));
     _listenSms();
     _refreshSync();
+    unawaited(_cleanUpOldNotifications(profile.uid));
+  }
+
+  /// Once a day: delete this user's notifications older than 90 days that
+  /// predate the `expireAt` TTL field (newer ones expire on their own).
+  Future<void> _cleanUpOldNotifications(String uid) async {
+    try {
+      final local = ref.read(localStoreProvider);
+      final key = '$uid:notifications_cleanup_at';
+      final last = int.tryParse(await local.cursor(key) ?? '') ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - last < const Duration(days: 1).inMilliseconds) return;
+      await ref.read(notificationRepositoryProvider).deleteOlderThanRetention(uid);
+      await local.setCursor(key, '${DateTime.now().millisecondsSinceEpoch}');
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'notifications.cleanup'); // retried next launch
+    }
   }
 
   void _listenSms() {

@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'bootstrap.dart';
 import 'core/di/providers.dart';
+import 'features/security/data/app_lock_service.dart';
 
 Future<void> main() async {
   final boot = await Bootstrap.init();
+  // Known before the first frame, so startup shows no extra cover.
+  await AppLockSettingsNotifier.preload();
   runApp(ProviderScope(
     overrides: [
       localStoreProvider.overrideWithValue(boot.localStore),

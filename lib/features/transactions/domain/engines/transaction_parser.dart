@@ -19,6 +19,23 @@ class TransactionParser {
   static final _reminder = RegExp(
       r'(\bis due\b|\bdue on\b|payment due|minimum amount due|total amount due|will be debited|is scheduled|due date|request(?:ed)? money|collect request|has requested)',
       caseSensitive: false);
+  /// Advance notice of a debit that hasn't happened yet ("EMI … will be
+  /// debited on 05-Dec", "scheduled to be debited", "will be auto debited").
+  static final _futureDebit = RegExp(
+      r'\b(?:will|shall|would|(?:is\s+)?scheduled\s+to|due\s+to|to)\s+be\s+(?:auto[\s-]?)?(?:debited|deducted|presented|charged|collected|processed)\b',
+      caseSensitive: false);
+
+  /// Other reminder / dunning wording (EMI and bill reminders, overdue notices).
+  static final _reminderCue = RegExp(
+      r'\b(?:kindly|please)\s+(?:make\s+(?:the\s+)?)?pay(?:ment)?\b|\bpay now\b|\boverdue\b|\boutstanding\b|\bavoid\s+(?:bounce|penalty|penal|late|cheque return|charges)|\b(?:maintain|keep|ensure)\s+(?:sufficient|adequate|enough)\s+(?:balance|funds)\b|\bupcoming\b|\breminder\b|\bfalls?\s+due\b',
+      caseSensitive: false);
+
+  /// Wording that says money actually moved, which beats reminder cues
+  /// ("EMI … has been debited", "A/c is debited with", "payment received").
+  static final _completed = RegExp(
+      r'\b(?:has|have)\s+been\s+(?:auto[\s-]?)?(?:debited|credited|deducted|paid|received|processed)\b|\b(?:is|was|got)\s+(?:debited|credited)\b|\bdebited\s+(?:from|with|by|for|to|towards)\b|\bcredited\s+(?:to|with|by|in)\b|\breceived\b|\bspent\b|\bsuccessfully\s+(?:debited|paid|processed|received)\b',
+      caseSensitive: false);
+
   static final _txnVerb = RegExp(
       r'\b(debited|credited|spent|withdrawn|paid|sent|received|deposited|deducted|transferred|purchase[d]?|txn of|transaction of|refund(?:ed)?|reversed|thank you for using|charged|payment of|amount paid|order total|debit(?:ed)? for|has a credit|has a debit|credit(?:ed)? (?:of|by|with)|debit(?:ed)? (?:of|by|with)|n?ach[\s\-:]*(?:credit|debit)|is cr|cr(?:edited)? to|nach[\s\-:]*(?:cr|dr)|e?ach[\s\-:]*(?:cr|dr|c|d)\b|dividend)\b',
       caseSensitive: false);
@@ -73,7 +90,7 @@ class TransactionParser {
     // Card spends (ICICI and similar), checked first because the generic
     // patterns below miss this wording:
     // "Credit Card XX4007 debited for INR 20.00 on 13-Nov-26 for UPI-XXXXXXXX4496-Juice. To dispute…"
-    RegExp(r'\bfor\s+upi[\s\-/]+[x\d]+[\s\-/]+([a-z0-9&.\x27*\- ]{2,40}?)(?=\.\s|\.$|\s+to dispute|\s+avl|,|;|$)', caseSensitive: false),
+    RegExp(r'\bfor\s+upi[\s\-/]+[x\d]+[\s\-/]+([a-z0-9&.\x27*@\- ]{2,40}?)(?=\.\s|\.$|\s+to dispute|\s+avl|,|;|$)', caseSensitive: false),
     // "Credit Card XX8003 debited for INR 1,299.00 on 12-Nov-26 for AMAZON PAY INDIA PRIVA. To dispute…"
     RegExp(
         r'\bcard\s+[x*]*\d{3,4}\s+debited\s+for\s+(?:rs\.?|inr|₹)\s*[\d,]+(?:\.\d{1,2})?\s+on\s+\S+?\s+(?:for|at|towards)\s+(?!upi\b)([a-z0-9&.\x27*\- ]{2,40}?)(?=\.\s|\.$|\s+to dispute|\s+avl|,|;|$)',
@@ -92,7 +109,11 @@ class TransactionParser {
     RegExp(r'\binfo[:\-]\s*(?:upi/[a-z0-9]+/\d+/)?([a-z0-9&.\x27 \-]{3,40}?)(?=\.\s|\.$|,|;|\s+avl\b|\s+avbl\b|$)', caseSensitive: false),
     RegExp(r'\b(?:at|@)\s+([a-z0-9&.\x27*\- ]{2,40}?)(?=\s+on\b|\s+via\b|\s+ref|\s+txn|\s+using|\.|,|;|\s*\(|$)', caseSensitive: false),
     RegExp(r'\b(?:paid to|sent to|transfer(?:red)? to|trf to|payment to|to vpa|towards)\s+([a-z0-9&.\x27@\- ]{2,40}?)(?=\s+on\b|\s+via\b|\s+ref|\s+upi|\.|,|;|\s*\(|$)', caseSensitive: false),
-    RegExp(r'\b(?:from|by)\s+(?!transfer\b|cash\b|clearing\b|rs\.?\s*\d|inr\s*\d|₹)(?:vpa\s+)?([a-z0-9&.\x27@\- ]{2,40}?)(?=\s+on\b|\s+via\b|\s+ref|\s+upi|\s+a/c|\.|,|;|\s*\(|$)', caseSensitive: false),
+    // ICICI UPI: "Acct XX678 debited for Rs 99.00 on 05-Dec-26; Airtel credited. UPI:…"
+    RegExp(r';\s*([a-z0-9&.\x27 \-]{2,40}?)\s+credited\b', caseSensitive: false),
+    // "from"/"by" a person or merchant — but not your own account
+    // ("Sent Rs.250 From HDFC Bank A/C *5678 To KAUSHI FOODS").
+    RegExp(r'\b(?:from|by)\s+(?!transfer\b|cash\b|clearing\b|rs\.?\s*\d|inr\s*\d|₹)(?![a-z0-9 ]{0,30}?\ba/?c\b)(?:vpa\s+)?([a-z0-9&.\x27@\- ]{2,40}?)(?=\s+on\b|\s+via\b|\s+ref|\s+upi|\s+a/c|\.|,|;|\s*\(|$)', caseSensitive: false),
     RegExp(r'\bto\s+(?:vpa\s+)?([a-z0-9&.\x27@\- ]{2,40}?)(?=\s+on\b|\s+via\b|\s+ref|\s+upi|\.|,|;|\s*\(|$)', caseSensitive: false),
   ];
   static final _upiNarration = RegExp(r'upi/(?:p2[am]|dr|cr)?/?(\d{6,})/([^/\n]{2,40})', caseSensitive: false);
@@ -102,6 +123,16 @@ class TransactionParser {
       caseSensitive: false);
 
   // ---------------------------------------------------------------------------
+
+  /// true for reminders and advance notices (EMI/bill due, "will be
+  /// debited", overdue) that don't also report money that actually moved.
+  /// Future-tense phrases are removed before checking, so "will be debited
+  /// from your A/c" doesn't read as a completed debit.
+  static bool isReminder(String text) {
+    final notice = _reminder.hasMatch(text) || _futureDebit.hasMatch(text) || _reminderCue.hasMatch(text);
+    if (!notice) return false;
+    return !_completed.hasMatch(text.replaceAll(_futureDebit, ' '));
+  }
 
   ExtractedTransaction parse(RawMessage message) {
     final text = message.source == TxSource.email ? _cleanEmail(message) : message.body.trim();
@@ -114,7 +145,7 @@ class TransactionParser {
     if (_otp.hasMatch(text) && !RegExp(r'\b(debited|credited|spent|withdrawn)\b', caseSensitive: false).hasMatch(text)) {
       return ExtractedTransaction.ignored(message, 'otp');
     }
-    if (_reminder.hasMatch(text) && !RegExp(r'\b(debited|credited|received|spent)\b', caseSensitive: false).hasMatch(text)) {
+    if (isReminder(text)) {
       return ExtractedTransaction.ignored(message, 'reminder');
     }
     if (_promo.hasMatch(text) && !RegExp(r'\b(debited|credited|spent|withdrawn|refunded)\b', caseSensitive: false).hasMatch(text)) {
@@ -158,7 +189,13 @@ class TransactionParser {
 
     final dateResult = _extractDate(text, hit?.group('date'), message.receivedAt);
 
-    var counterparty = _cleanName(hit?.group('merchant')) ?? _extractCounterparty(text, upiId);
+    // A shop name written in the message beats a QR label ("Paytm QR ••1011"),
+    // which is only a fallback when no name is given.
+    var counterparty = _cleanName(hit?.group('merchant'));
+    if (counterparty == null || isQrLabel(counterparty)) {
+      final other = _extractCounterparty(text, upiId);
+      if (other != null && (counterparty == null || !isQrLabel(other))) counterparty = other;
+    }
     if (counterparty == null && message.source == TxSource.email && institution?.kind != InstitutionKind.bank) {
       counterparty = _cleanName(message.senderName);
     }
@@ -420,29 +457,77 @@ class TransactionParser {
     return dt.month == m ? dt : null;
   }
 
+  /// "Paytm QR ••1011" style payee made from a QR handle (no shop name).
+  static bool isQrLabel(String? name) => name != null && RegExp(r' QR( ••\d{4})?$').hasMatch(name);
+
+  /// Name in brackets right after a UPI ID: "to paytmqr…@paytm (KAUSHI FOODS)".
+  static final _nameAfterVpa = RegExp(r'@[a-z]{2,20}\s*\(\s*([a-z][a-z0-9&.\x27 \-]{2,40}?)\s*\)', caseSensitive: false);
+
   String? _extractCounterparty(String text, String? upiId) {
     final upiNarr = _upiNarration.firstMatch(text);
     if (upiNarr != null) {
       final name = _cleanName(upiNarr.group(2));
-      if (name != null) return name;
+      if (name != null && !isQrLabel(name)) return name;
     }
+    // The first real name wins; a QR label is kept only as a fallback.
+    // A bit of the UPI ID itself ("bharatpe" from "bharatpe.9071…@fbpe") is
+    // not a shop name.
+    String norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final handles = [
+      for (final v in [upiId, ..._upiId.allMatches(text).map((m) => m.group(0))])
+        if (v != null) norm(v.split('@').first),
+    ];
+    bool fragmentOfVpa(String name) => handles.any((h) => h.isNotEmpty && h.contains(norm(name)) && h != norm(name) && RegExp(r'\d').hasMatch(h));
+    String? qrFallback;
     for (final p in _merchantPatterns) {
       for (final m in p.allMatches(text)) {
         final name = _cleanName(m.group(1));
-        if (name != null) return name;
+        if (name == null || fragmentOfVpa(name)) continue;
+        if (!isQrLabel(name)) return name;
+        qrFallback ??= name;
       }
     }
+    final bracketed = _cleanName(_nameAfterVpa.firstMatch(text)?.group(1));
+    if (bracketed != null && !isQrLabel(bracketed)) return bracketed;
+    if (qrFallback != null) return qrFallback;
     if (upiId != null) {
+      final qr = qrMerchantLabel(upiId);
+      if (qr != null) return qr;
       final handle = upiId.split('@').first;
       if (!RegExp(r'^\d+$').hasMatch(handle)) return _titleCase(handle.replaceAll(RegExp(r'[._\-]'), ' '));
     }
     return null;
   }
 
+  /// Merchant QR handles carry no shop name ("paytmqr2810050501011@paytm",
+  /// "q123456789@ybl", "bharatpe.9071234567@fbpe"). They are labelled by
+  /// provider and last digits ("Paytm QR ••1011"), so each shop gets a
+  /// stable, readable payee the user can categorise once. Phone-number IDs
+  /// (a person's UPI) are not QR handles.
+  static final _qrHandle = RegExp(r'qr|^q\d{6,}$|^bharatpe|^mab\.|^pos\d', caseSensitive: false);
+  static const _upiProviders = {
+    'paytm': 'Paytm', 'ptys': 'Paytm', 'pthdfc': 'Paytm', 'ptsbi': 'Paytm', 'ptaxis': 'Paytm', 'ptyes': 'Paytm',
+    'ybl': 'PhonePe', 'ibl': 'PhonePe', 'axl': 'PhonePe',
+    'okaxis': 'Google Pay', 'okicici': 'Google Pay', 'oksbi': 'Google Pay', 'okhdfcbank': 'Google Pay',
+    'fbpe': 'BharatPe', 'apl': 'Amazon Pay', 'yapl': 'Amazon Pay', 'upi': 'BHIM', 'ikwik': 'MobiKwik', 'freecharge': 'Freecharge',
+  };
+
+  static String? qrMerchantLabel(String vpa) {
+    final m = RegExp(r'([a-z0-9.\-_]{2,64})@([a-z]{2,20})', caseSensitive: false).firstMatch(vpa);
+    if (m == null) return null;
+    final handle = m.group(1)!.toLowerCase(), domain = m.group(2)!.toLowerCase();
+    if (!_qrHandle.hasMatch(handle)) return null;
+    final provider = handle.startsWith('bharatpe') ? 'BharatPe' : _upiProviders[domain] ?? domain.toUpperCase();
+    final digits = handle.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 4 ? '$provider QR ••${digits.substring(digits.length - 4)}' : '$provider QR';
+  }
+
   String? _cleanName(String? raw) {
     if (raw == null) return null;
     var s = raw.trim();
     if (s.contains('@')) {
+      final qr = qrMerchantLabel(s);
+      if (qr != null) return qr;
       final handle = s.split('@').first;
       if (RegExp(r'^\d+$').hasMatch(handle)) return null;
       s = handle.replaceAll(RegExp(r'[._\-]'), ' ');

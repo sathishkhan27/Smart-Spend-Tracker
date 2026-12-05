@@ -175,7 +175,7 @@ class CardDetailScreen extends ConsumerWidget {
         ],
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonDetail(),
         error: (e, _) => ErrorView(e),
         data: (card) {
           if (card == null) return const EmptyState(icon: Icons.credit_card_off_rounded, title: 'Card not found');
@@ -239,7 +239,7 @@ class CardDetailScreen extends ConsumerWidget {
             // ---- Billing cycle, statement & next due ----
             const SizedBox(height: 12),
             if (cycle == null)
-              const AppCard(child: Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator())))
+              const Skeleton(height: 130, radius: 20)
             else ...[
               if (card.cycleMismatchDay != null) ...[
                 _CycleMismatch(
@@ -266,7 +266,7 @@ class CardDetailScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             const SectionHeader('Transactions on this card'),
             txs.when(
-              loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              loading: () => const SkeletonList(rows: 3, headers: false),
               error: (e, _) => AppCard(child: ErrorView(e, onRetry: () => ref.invalidate(_cardTxProvider(txKey)))),
               data: (list) => list.isEmpty
                   ? const AppCard(child: EmptyState(icon: Icons.credit_card_rounded, title: 'No card transactions yet'))

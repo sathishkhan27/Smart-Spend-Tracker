@@ -44,6 +44,10 @@ class PeriodAggregate {
 
   /// categoryId → amount/count (both income and expense).
   final Map<String, Bucket> byCategory = {};
+
+  /// categoryId → money out only (savings plan). Filled by the client-side
+  /// aggregate; empty for server-built yearly aggregates.
+  final Map<String, double> spentByCategory = {};
   final Map<String, double> byPaymentMode = {};
   final Map<String, double> byUser = {};
   final Map<String, double> byBank = {};
@@ -90,6 +94,20 @@ class PeriodAggregate {
   List<MapEntry<String, Bucket>> topCounterparties([int n = 8]) {
     final l = byCounterparty.entries.toList()..sort((a, b) => b.value.amount.compareTo(a.value.amount));
     return l.take(n).toList();
+  }
+
+  /// Highest / lowest spending day (yyyy-MM-dd keys), among days with any
+  /// spending. Used for a single month, where comparing months is pointless.
+  MapEntry<String, CashFlow>? get highestSpendingDay => _extreme(byDay, highest: true);
+  MapEntry<String, CashFlow>? get lowestSpendingDay => _extreme(byDay, highest: false);
+
+  static MapEntry<String, CashFlow>? _extreme(Map<String, CashFlow> m, {required bool highest}) {
+    MapEntry<String, CashFlow>? best;
+    for (final e in m.entries) {
+      if (e.value.outflow <= 0) continue;
+      if (best == null || (highest ? e.value.outflow > best.value.outflow : e.value.outflow < best.value.outflow)) best = e;
+    }
+    return best;
   }
 
   MapEntry<String, CashFlow>? get highestSpendingMonth {
@@ -159,6 +177,7 @@ abstract final class FinancialCalculator {
         agg.outflow += t.amount;
         month.outflow += t.amount;
         day.outflow += t.amount;
+        agg.spentByCategory.update(t.categoryId, (v) => v + t.amount, ifAbsent: () => t.amount);
         agg.byPaymentMode.update(t.paymentMode.label, (v) => v + t.amount, ifAbsent: () => t.amount);
         agg.byUser.update(t.ownerName ?? 'Member', (v) => v + t.amount, ifAbsent: () => t.amount);
         agg.byBank.update(t.bankName ?? 'Unknown', (v) => v + t.amount, ifAbsent: () => t.amount);

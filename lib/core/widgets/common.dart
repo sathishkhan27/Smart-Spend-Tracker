@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
 export 'app_logo.dart';
+export 'shimmer.dart';
 
 /// Rounded card with a soft shadow.
 class AppCard extends StatelessWidget {
@@ -219,39 +220,6 @@ class ErrorView extends StatelessWidget {
 }
 
 /// Pulsing placeholder used while Firestore data loads.
-class Skeleton extends StatefulWidget {
-  const Skeleton({super.key, this.height = 16, this.width, this.radius = 10});
-  final double height;
-  final double? width;
-  final double radius;
-
-  @override
-  State<Skeleton> createState() => _SkeletonState();
-}
-
-class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-        opacity: Tween(begin: 0.45, end: 1.0).animate(_c),
-        child: Container(
-          height: widget.height,
-          width: widget.width,
-          decoration: BoxDecoration(
-            color: context.isDark ? Colors.white12 : AppColors.divider,
-            borderRadius: BorderRadius.circular(widget.radius),
-          ),
-        ),
-      );
-}
-
 /// A labelled progress bar.
 class ProgressBar extends StatelessWidget {
   const ProgressBar({super.key, required this.value, required this.color, this.height = 6});

@@ -53,6 +53,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Import the Firebase BoM
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    // AppCompat themes (styles.xml) for the local_auth biometric prompt.
+    implementation("androidx.appcompat:appcompat:1.7.0")
 
 
     // TODO: Add the dependencies for Firebase products you want to use

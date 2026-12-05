@@ -17,5 +17,5 @@
 - Outlook/Microsoft 365 (Microsoft Graph) is stubbed in the UI as "coming soon".
 
 ## Background sync
-- Android WorkManager runs at most every ~15–30 min and may be deferred by Doze.
+- Background sync is scheduled hourly (Android WorkManager; may be deferred by Doze). While the app is open, new SMS are picked up instantly.
 - iOS background fetch timing is OS-controlled and not guaranteed.

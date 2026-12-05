@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, contribution, statDelta } from '../stats';
+import { advance, contribution, sameContribution, statDelta } from '../stats';
 
 const base = {
   workspaceId: 'w', ownerUserId: 'u', amount: 500, currency: 'INR', direction: 'outflow' as const,
@@ -48,4 +48,16 @@ test('due days use the workspace calendar, not UTC', async () => {
   assert.equal(reminderFor(0)?.title('Bill'), 'Bill due today');
   assert.equal(reminderFor(-1)?.title('Bill'), 'Bill overdue by 1 day');
   assert.equal(reminderFor(5), null);
+});
+
+test('updates that do not change the totals are detected (no stat writes)', () => {
+  const c = contribution(base);
+  // Dedupe merge / payee fill-in / timestamp: same contribution.
+  assert.ok(sameContribution(c, contribution({ ...base, sources: ['sms', 'email'], updatedAt: 'later' } as typeof base)));
+  // Amount, category, month or status changes do affect the totals.
+  assert.ok(!sameContribution(c, contribution({ ...base, amount: 600 })));
+  assert.ok(!sameContribution(c, contribution({ ...base, categoryId: 'shopping' })));
+  assert.ok(!sameContribution(c, contribution({ ...base, monthKey: '2026-12' })));
+  assert.ok(!sameContribution(c, contribution({ ...base, status: 'failed' })));
+  assert.ok(sameContribution(null, null));
 });

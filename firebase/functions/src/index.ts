@@ -7,12 +7,21 @@ import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/fire
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
-import { advance, contribution, daysUntil, OVERDUE_GRACE_DAYS, reminderFor, statDelta, TxData } from './stats';
+import { advance, contribution, daysUntil, OVERDUE_GRACE_DAYS, reminderFor, sameContribution, statDelta, TxData } from './stats';
 
 initializeApp();
-setGlobalOptions({ region: 'asia-south1', maxInstances: 10 });
+// Small instances: these functions mostly wait on Firestore/FCM, so a
+// fractional CPU ("gcf_gen1" ≈ 1/6 vCPU at 256 MiB) is enough and costs far
+// less than the default full vCPU. Fractional CPU means one request per
+// instance, so busy triggers get more instances (billing is per use).
+setGlobalOptions({ region: 'asia-south1', maxInstances: 10, cpu: 'gcf_gen1', memory: '256MiB' });
 const db = getFirestore();
 const inc = (n: number) => FieldValue.increment(n);
+
+// In-app notifications are deleted 90 days after creation by the Firestore
+// TTL policy on `expireAt` (see firestore.indexes.json → fieldOverrides).
+const NOTIFICATION_RETENTION_MS = 90 * 86400000;
+const notificationExpiry = () => Timestamp.fromMillis(Date.now() + NOTIFICATION_RETENTION_MS);
 
 // ---------------------------------------------------------------------------
 // Notifications
@@ -98,7 +107,7 @@ async function notifyUser(uid: string, pref: PrefKey, title: string, body: strin
   const data = user.data();
   if (!data) return;
   if ((data.notificationPrefs ?? {})[pref] === false) return;
-  await db.collection('notifications').add({ userId: uid, title, body, type, route: route ?? null, read: false, createdAt: FieldValue.serverTimestamp() });
+  await db.collection('notifications').add({ userId: uid, title, body, type, route: route ?? null, read: false, createdAt: FieldValue.serverTimestamp(), expireAt: notificationExpiry() });
   // Every phone the user is signed in on.
   await sendPush(uid, await pushTargets(uid, data.fcmTokens ?? []), { title, body, type, route, tag });
 }
@@ -115,7 +124,7 @@ export const sendTestNotification = onCall(async (req) => {
   const targets = await pushTargets(uid, user.data()?.fcmTokens ?? []);
   const title = 'Test notification';
   const body = targets.length > 1 ? `Delivered to your ${targets.length} phones` : 'Notifications are working on this phone';
-  await db.collection('notifications').add({ userId: uid, title, body, type: 'transaction', route: '/notifications', read: false, createdAt: FieldValue.serverTimestamp() });
+  await db.collection('notifications').add({ userId: uid, title, body, type: 'transaction', route: '/notifications', read: false, createdAt: FieldValue.serverTimestamp(), expireAt: notificationExpiry() });
   await sendPush(uid, targets, { title, body, type: 'transaction', route: '/notifications', tag: 'test' });
   return { devices: targets.length };
 });
@@ -125,7 +134,7 @@ export const sendTestNotification = onCall(async (req) => {
 // user's OTHER phones; the phone that synced already showed it locally.
 // ---------------------------------------------------------------------------
 
-export const onNotificationCreated = onDocumentCreated('notifications/{id}', async (event) => {
+export const onNotificationCreated = onDocumentCreated({ document: 'notifications/{id}', maxInstances: 20 }, async (event) => {
   const n = event.data?.data();
   if (!n || n.fanout !== true || typeof n.userId !== 'string') return;
   const user = await db.collection('users').doc(n.userId).get();
@@ -143,7 +152,9 @@ const money = (n: number, c: string) => `${c === 'INR' ? '₹' : c + ' '}${Math.
 // Transaction trigger: aggregates, counterparties, notifications, cleanup
 // ---------------------------------------------------------------------------
 
-export const onTransactionWritten = onDocumentWritten('transactions/{txId}', async (event) => {
+// A first sync can write hundreds of transactions at once: allow more
+// small instances so events aren't held back.
+export const onTransactionWritten = onDocumentWritten({ document: 'transactions/{txId}', maxInstances: 50 }, async (event) => {
   const before = event.data?.before.data() as TxData | undefined;
   const after = event.data?.after.data() as (TxData & Record<string, unknown>) | undefined;
   const wid = (after ?? before)?.workspaceId;
@@ -153,6 +164,9 @@ export const onTransactionWritten = onDocumentWritten('transactions/{txId}', asy
   const oldC = contribution(before);
   const newC = contribution(after);
   const statsCol = db.collection('workspaces').doc(wid).collection('monthly_stats');
+  // Most updates (dedupe merges, payee fill-ins, timestamps) don't change the
+  // totals: skip the two stat writes that would cancel out.
+  const unchanged = !!before && !!after && sameContribution(oldC, newC);
   const batch = db.batch();
   if (oldC) batch.set(statsCol.doc(oldC.statId), statDelta(oldC, -1, inc), { merge: true });
   if (newC) batch.set(statsCol.doc(newC.statId), { ...statDelta(newC, 1, inc), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -165,7 +179,7 @@ export const onTransactionWritten = onDocumentWritten('transactions/{txId}', asy
       { merge: true },
     );
   }
-  if (oldC || newC) await batch.commit();
+  if ((oldC || newC) && !unchanged) await batch.commit();
 
   // 3. Cleanup private source docs on delete.
   if (before && !after) {
@@ -266,7 +280,8 @@ export const removeWorkspaceMember = onCall(async (req) => {
 // Data deletion request
 // ---------------------------------------------------------------------------
 
-export const deleteMyData = onCall({ timeoutSeconds: 540, memory: '512MiB' }, async (req) => {
+// Deleting a whole account is heavy and rare: keep a full CPU.
+export const deleteMyData = onCall({ timeoutSeconds: 540, memory: '512MiB', cpu: 1 }, async (req) => {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
 
@@ -313,7 +328,9 @@ export const deleteMyData = onCall({ timeoutSeconds: 540, memory: '512MiB' }, as
 // Daily reminders for upcoming recurring payments
 // ---------------------------------------------------------------------------
 
-export const dailyReminders = onSchedule({ schedule: 'every day 09:00', timeZone: 'Asia/Kolkata' }, async () => {
+// Runs once a day through every due reminder; a longer timeout covers the
+// slower small instance.
+export const dailyReminders = onSchedule({ schedule: 'every day 09:00', timeZone: 'Asia/Kolkata', timeoutSeconds: 300 }, async () => {
   const now = new Date();
   // Dues up to 3 days ahead (2-day reminder + timezone slack); overdue ones are older.
   const horizon = new Date(now.getTime() + 3 * 86400000);
