@@ -157,7 +157,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         const SizedBox(height: 8),
         Text(
           'Counts all spending in this workspace for the month (money out; refunds, failed payments and transfers between your own accounts are excluded). '
-          "You'll get an alert at 80% and when spending crosses the budget.",
+          "You'll get an alert with tips to cut back at 30%, 50%, 70%, 80% and 90% of the budget, and when spending crosses it.",
           style: context.text.bodySmall?.copyWith(color: context.secondaryText, height: 1.4),
         ),
         const SizedBox(height: 14),

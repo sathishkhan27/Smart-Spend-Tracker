@@ -16,6 +16,7 @@ import '../../sync/domain/sync_progress.dart';
 import '../../transactions/domain/transaction_enums.dart';
 import '../../transactions/presentation/widgets/transaction_tile.dart';
 import '../../budget/presentation/budget_card.dart';
+import '../../savings/presentation/savings_indicator.dart';
 import '../../cards/presentation/credit_cards_section.dart';
 import '../../notifications/presentation/notification_bell.dart';
 import '../../notifications/presentation/notification_permission_banner.dart';
@@ -63,11 +64,7 @@ class DashboardScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
               sliver: SliverList.list(children: [
                 ...aggAsync.when(
-                  loading: () => [
-                    _band(ref, period, const Skeleton(height: 190, radius: 20)),
-                    const SizedBox(height: 14),
-                    const Skeleton(height: 90, radius: 20),
-                  ],
+                  loading: () => [_band(ref, period, const _DashboardSkeleton())],
                   error: (e, _) => [_band(ref, period, null), ErrorView(e, onRetry: () => ref.invalidate(periodTransactionsProvider(period)))],
                   data: (agg) {
                     final items = _content(context, ref, period, agg, currency, txAsync.value ?? const []);
@@ -124,6 +121,11 @@ class DashboardScreen extends ConsumerWidget {
           currency: agg.currency,
           onTap: () => context.push(Routes.budgetFor(period)),
         ),
+        // This month's savings-plan status (only while viewing this month).
+        if (period.contains(AppClock.now())) ...[
+          const SizedBox(height: 10),
+          SavingsPlanStrip(onTap: () => context.push(Routes.savingsPlanFor(period))),
+        ],
       ],
       const SizedBox(height: 14),
       IntrinsicHeight(
@@ -584,18 +586,27 @@ class _CategoryList extends StatelessWidget {
 class _DashboardSkeleton extends StatelessWidget {
   const _DashboardSkeleton();
 
+  /// Home layout while loading: hero, three stats, chart and recent rows,
+  /// shimmering in sync.
   @override
-  Widget build(BuildContext context) => const Column(children: [
-        Skeleton(height: 190, radius: 20),
-        SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: Skeleton(height: 96, radius: 20)),
-          SizedBox(width: 10),
-          Expanded(child: Skeleton(height: 96, radius: 20)),
-          SizedBox(width: 10),
-          Expanded(child: Skeleton(height: 96, radius: 20)),
+  Widget build(BuildContext context) => const Shimmer(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Skeleton(height: 190, radius: 20),
+          SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: Skeleton(height: 96, radius: 20)),
+            SizedBox(width: 10),
+            Expanded(child: Skeleton(height: 96, radius: 20)),
+            SizedBox(width: 10),
+            Expanded(child: Skeleton(height: 96, radius: 20)),
+          ]),
+          SizedBox(height: 20),
+          Skeleton(height: 200, radius: 20),
+          SizedBox(height: 20),
+          Skeleton(height: 12, width: 120, radius: 6),
+          SkeletonTile(),
+          SkeletonTile(),
+          SkeletonTile(),
         ]),
-        SizedBox(height: 20),
-        Skeleton(height: 220, radius: 20),
-      ]);
+      );
 }

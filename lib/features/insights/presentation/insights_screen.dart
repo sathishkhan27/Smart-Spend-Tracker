@@ -16,6 +16,7 @@ import '../../dashboard/domain/period_aggregate.dart';
 import '../../dashboard/presentation/dashboard_providers.dart';
 import '../../dashboard/presentation/widgets/charts.dart';
 import '../../dashboard/presentation/widgets/period_selector.dart';
+import '../../savings/presentation/savings_indicator.dart';
 import '../../transactions/domain/transaction_enums.dart';
 import '../../upcoming/domain/recurring_expense.dart';
 
@@ -84,7 +85,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 120), children: [
         ...aggAsync.when(
-          loading: () => [_band(period, const Skeleton(height: 190, radius: 20))],
+          loading: () => [_band(period, const SkeletonCards(count: 3, height: 170))],
           error: (e, _) => [_band(period, null), ErrorView(e)],
           data: (agg) {
             final items = _content(context, period, agg, previous, currency);
@@ -106,8 +107,15 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 
   List<Widget> _content(BuildContext context, DateRangePeriod period, PeriodAggregate agg, PeriodAggregate? prev, String currency) {
     final yearly = period.type == PeriodType.yearly;
-    final high = agg.highestSpendingMonth, low = agg.lowestSpendingMonth;
+    // A single month (or a range inside one) compares days; a year or a
+    // multi-month range compares months. Comparing the only month with
+    // itself showed the same month as both highest and lowest.
+    final daily = !yearly && agg.byMonth.length <= 1;
+    final high = daily ? agg.highestSpendingDay : agg.highestSpendingMonth;
+    final low = daily ? agg.lowestSpendingDay : agg.lowestSpendingMonth;
+    final unit = daily ? 'day' : 'month';
     String monthName(String key) => Fmt.month(DateTime.parse('$key-01'));
+    String when(String key) => daily ? Fmt.date(DateTime.parse(key)) : monthName(key);
     double? change(double now, double? before) => before == null || before == 0 ? null : (now - before) / before * 100;
     final recurring = (ref.watch(recurringProvider).value ?? const <RecurringExpense>[]).where((r) => r.status == RecurringStatus.active).toList();
 
@@ -130,11 +138,38 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       if (high != null) ...[
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _Highlight(Icons.trending_up_rounded, 'Highest spending', monthName(high.key), Fmt.money(high.value.outflow, currency: currency), AppColors.expense)),
-          const SizedBox(width: 10),
-          Expanded(child: _Highlight(Icons.trending_down_rounded, 'Lowest spending', monthName(low!.key), Fmt.money(low.value.outflow, currency: currency), AppColors.income)),
+          Expanded(
+              child: _Highlight(Icons.trending_up_rounded, 'Highest spending $unit', when(high.key), Fmt.money(high.value.outflow, currency: currency), AppColors.expense)),
+          // Only one day / month with spending: nothing to compare it with.
+          if (low != null && low.key != high.key) ...[
+            const SizedBox(width: 10),
+            Expanded(
+                child: _Highlight(Icons.trending_down_rounded, 'Lowest spending $unit', when(low.key), Fmt.money(low.value.outflow, currency: currency), AppColors.income)),
+          ],
         ]),
       ],
+      const SizedBox(height: 10),
+      // Separate savings-plan section for the same month / year.
+      AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        onTap: () => context.push(Routes.savingsPlanFor(period.type == PeriodType.custom ? DateRangePeriod.month(period.start.year, period.start.month) : period)),
+        child: Row(children: [
+          const Icon(Icons.savings_outlined, color: AppColors.income),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('Savings plan', style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                const SavingsStatusChip(),
+              ]),
+              Text(yearly ? 'Each month of ${period.start.year} vs its plan' : 'Compare months and plan next month\'s spending',
+                  style: context.text.labelSmall?.copyWith(color: context.secondaryText)),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded),
+        ]),
+      ),
       const SizedBox(height: 8),
       SectionHeader(yearly ? 'Monthly income vs expense' : 'Income vs expense'),
       AppCard(child: IncomeExpenseBarChart(buckets: flowBuckets(agg, period), currency: currency)),

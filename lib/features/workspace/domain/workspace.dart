@@ -57,6 +57,7 @@ class UserProfile {
     this.notificationPrefs = const {},
     this.monthlyBudget,
     this.budgetAlerts = const {},
+    this.savingsAlerts = const {},
   });
 
   final String uid;
@@ -76,8 +77,11 @@ class UserProfile {
   /// Monthly spending budget in the workspace currency; null = not set.
   final double? monthlyBudget;
 
-  /// yyyy-MM → highest budget alert already sent that month (80 or 100).
+  /// yyyy-MM → highest budget stage already alerted that month (30…100).
   final Map<String, int> budgetAlerts;
+
+  /// yyyy-MM → highest savings-plan alert sent that month (see SavingsAlert).
+  final Map<String, int> savingsAlerts;
 
   String get firstName => (displayName ?? email).split(RegExp(r'[\s@]')).first;
   String get initials {
@@ -99,6 +103,8 @@ abstract final class NotificationPrefKeys {
   static const unusualSpending = 'unusualSpending';
   static const workspaceActivity = 'workspaceActivity';
   static const budget = 'budget';
+  static const savingsPlan = 'savingsPlan';
+  static const moneyTips = 'moneyTips';
 
   static const labels = {
     newTransaction: 'New transaction detected',
@@ -108,6 +114,8 @@ abstract final class NotificationPrefKeys {
     syncFailed: 'Failed synchronization',
     unusualSpending: 'Unusual spending',
     workspaceActivity: 'Shared workspace activity',
-    budget: 'Monthly budget alerts (80% and over budget)',
+    budget: 'Monthly budget alerts (30%, 50%, 70%, 80%, 90% and over budget)',
+    savingsPlan: 'Savings plan updates (plan ready, off pace, plan crossed)',
+    moneyTips: 'Daily money tips (spending limit, progress, saving advice)',
   };
 }

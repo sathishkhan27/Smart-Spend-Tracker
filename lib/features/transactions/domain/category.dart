@@ -27,6 +27,12 @@ abstract final class Categories {
   static const food = CategoryDef('food_dining', 'Food & Dining', isIncome: false, iconKey: 'food', colorValue: 0xFFF97316, group: 'Food');
   static const shopping = CategoryDef('shopping', 'Shopping', isIncome: false, iconKey: 'shopping', colorValue: 0xFFEC4899, group: 'Shopping');
   static const groceries = CategoryDef('groceries', 'Groceries', isIncome: false, iconKey: 'groceries', colorValue: 0xFF84CC16, group: 'Food');
+  static const teaCoffee = CategoryDef('tea_coffee', 'Tea & Coffee', isIncome: false, iconKey: 'tea', colorValue: 0xFF92400E, group: 'Food');
+  static const nonVeg = CategoryDef('non_veg', 'Non-Veg', isIncome: false, iconKey: 'meat', colorValue: 0xFFB91C1C, group: 'Food');
+  static const vegetables = CategoryDef('vegetables', 'Vegetables', isIncome: false, iconKey: 'vegetables', colorValue: 0xFF15803D, group: 'Food');
+  static const homeAppliances = CategoryDef('home_appliances', 'Home Appliances', isIncome: false, iconKey: 'appliance', colorValue: 0xFF7C3AED, group: 'Shopping');
+  static const electronics = CategoryDef('electronics', 'Electrical & Electronics', isIncome: false, iconKey: 'electronics', colorValue: 0xFF1D4ED8, group: 'Shopping');
+  static const gas = CategoryDef('gas', 'Gas', isIncome: false, iconKey: 'gas', colorValue: 0xFFEA580C, group: 'Bills');
   static const transportation = CategoryDef('transportation', 'Transportation', isIncome: false, iconKey: 'transport', colorValue: 0xFF0EA5E9, group: 'Travel');
   static const fuel = CategoryDef('fuel', 'Fuel', isIncome: false, iconKey: 'fuel', colorValue: 0xFFEF4444, group: 'Travel');
   static const rent = CategoryDef('rent', 'Rent', isIncome: false, iconKey: 'rent', colorValue: 0xFF6366F1, group: 'Bills');
@@ -54,9 +60,10 @@ abstract final class Categories {
 
   static const income = [salary, business, interest, refund, cashDeposit, investmentReturns, otherIncome];
   static const expense = [
-    food, shopping, groceries, transportation, fuel, rent, houseMaintenance, electricity, water, mobile,
-    internet, healthcare, medicines, education, entertainment, travel, hotel, loanEmi, creditCardPayment,
-    insurance, subscription, investments, atm, bankCharges, personalTransfer, others,
+    food, teaCoffee, nonVeg, vegetables, groceries, shopping, homeAppliances, electronics, transportation, fuel,
+    rent, houseMaintenance, electricity, gas, water, mobile, internet, healthcare, medicines, education,
+    entertainment, travel, hotel, loanEmi, creditCardPayment, insurance, subscription, investments, atm,
+    bankCharges, personalTransfer, others,
   ];
   static const all = [...income, ...expense];
 

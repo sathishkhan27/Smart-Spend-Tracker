@@ -7,6 +7,8 @@ import 'package:workmanager/workmanager.dart';
 import '../../../core/utils/app_clock.dart';
 import '../../../firebase_options.dart';
 import '../../budget/data/budget_alerter.dart';
+import '../../savings/data/savings_alerter.dart';
+import '../../workspace/data/workspace_repository.dart';
 import '../../cards/data/credit_card_repository.dart';
 import '../../notifications/data/notification_repository.dart';
 import '../../notifications/data/notification_service.dart';
@@ -34,9 +36,13 @@ abstract final class BackgroundSync {
   static Future<void> schedule() => Workmanager().registerPeriodicTask(
         periodicTask,
         periodicTask,
-        frequency: const Duration(minutes: 30),
+        // Hourly keeps Firestore reads (and cost) down; while the app is open,
+        // new SMS are still picked up instantly by the live listener.
+        frequency: const Duration(minutes: 60),
         constraints: Constraints(networkType: NetworkType.connected),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+        // "update" applies a changed frequency to phones that already have
+        // the task scheduled ("keep" would leave them on the old interval).
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
       );
 
   /// Continues an interrupted initial sync in the background.
@@ -72,12 +78,13 @@ void callbackDispatcher() {
       await notifications.init(listenForPush: false);
       final prefs = Map<String, bool>.from((data?['notificationPrefs'] as Map?) ?? const {});
 
+      final local = await LocalStore.open();
       final service = SyncService(
         transactions: TransactionRepository(db),
         rules: RulesRepository(db),
         recurring: RecurringRepository(db),
         accounts: ConnectedAccountsRepository(db),
-        local: await LocalStore.open(),
+        local: local,
         cards: CreditCardRepository(db),
         sms: SmsSource(),
         gmail: GmailSource(),
@@ -91,17 +98,34 @@ void callbackDispatcher() {
         txs: result.newTransactions,
         prefs: prefs,
       );
+      // Budget and savings-plan checks read recent transactions: only when
+      // this run added some, or every 6 hours (edits made in the app).
+      final budgetKey = '${user.uid}:budget_check_at';
+      final lastBudgetCheck = int.tryParse(await local.cursor(budgetKey) ?? '') ?? 0;
+      final budgetDue = result.newTransactions.isNotEmpty ||
+          DateTime.now().millisecondsSinceEpoch - lastBudgetCheck > const Duration(hours: 6).inMilliseconds;
+      if (!budgetDue) return true;
+      await local.setCursor(budgetKey, '${DateTime.now().millisecondsSinceEpoch}');
       final workspace = (await db.collection('workspaces').doc(wid).get()).data();
-      await BudgetAlerter(db: db, transactions: TransactionRepository(db), local: notifications, inbox: NotificationRepository(db)).check(
+      final currency = workspace?['currency'] as String? ?? data?['currency'] as String? ?? 'INR';
+      final budget = (data?['monthlyBudget'] as num?)?.toDouble();
+      if (budget != null) {
+        await BudgetAlerter(db: db, transactions: TransactionRepository(db), local: notifications, inbox: NotificationRepository(db)).check(
+          uid: user.uid,
+          workspaceId: wid,
+          budget: budget,
+          alerted: WorkspaceRepository.intMap(data?['budgetAlerts']),
+          prefs: prefs,
+          currency: currency,
+        );
+      }
+      await SavingsAlerter(db: db, transactions: TransactionRepository(db), local: notifications, inbox: NotificationRepository(db)).check(
         uid: user.uid,
         workspaceId: wid,
-        budget: (data?['monthlyBudget'] as num?)?.toDouble(),
-        alerted: {
-          for (final e in ((data?['budgetAlerts'] as Map?) ?? const {}).entries)
-            if (e.value is num) e.key as String: (e.value as num).toInt(),
-        },
+        alerted: WorkspaceRepository.intMap(data?['savingsAlerts']),
         prefs: prefs,
-        currency: workspace?['currency'] as String? ?? data?['currency'] as String? ?? 'INR',
+        budget: budget,
+        currency: currency,
       );
       return true;
     } catch (_) {

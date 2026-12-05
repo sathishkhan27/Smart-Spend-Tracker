@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +87,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         createdAt: now,
         updatedAt: now,
       ));
+      // A manual spend can cross a budget stage; syncs only check when they add something.
+      unawaited(ref.read(budgetCheckProvider)());
       if (mounted) {
         showSnack(context, 'Transaction added');
         context.pop();

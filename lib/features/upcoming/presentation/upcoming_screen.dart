@@ -42,7 +42,7 @@ class UpcomingScreen extends ConsumerWidget {
       ),
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonCards(count: 4, padding: EdgeInsets.fromLTRB(20, 12, 20, 0)),
         error: (e, _) => ErrorView(e),
         data: (list) {
           final suggested = list.where((r) => r.status == RecurringStatus.suggested).toList();

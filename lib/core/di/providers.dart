@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/budget/data/budget_alerter.dart';
+import '../../features/savings/data/savings_alerter.dart';
 import '../../features/cards/data/credit_card_repository.dart';
 import '../../features/cards/domain/credit_card.dart';
 import '../../features/dashboard/data/monthly_stats_repository.dart';
@@ -85,10 +86,22 @@ final syncServiceProvider = Provider<SyncService>((ref) {
         initial: initial,
         hasFailures: p.hasFailures,
       );
-      ref.read(budgetCheckProvider)();
+      // The budget check reads this month's transactions: only when this sync
+      // added some, or every 6 hours (edits made in the app).
+      final last = _lastBudgetCheck;
+      if (txs.isNotEmpty || last == null || DateTime.now().difference(last) > const Duration(hours: 6)) {
+        ref.read(budgetCheckProvider)();
+      }
     },
   );
 });
+
+final savingsAlerterProvider = Provider((ref) => SavingsAlerter(
+      db: ref.watch(firestoreProvider),
+      transactions: ref.watch(transactionRepositoryProvider),
+      local: ref.watch(notificationServiceProvider),
+      inbox: ref.watch(notificationRepositoryProvider),
+    ));
 
 final budgetAlerterProvider = Provider((ref) => BudgetAlerter(
       db: ref.watch(firestoreProvider),
@@ -100,17 +113,33 @@ final budgetAlerterProvider = Provider((ref) => BudgetAlerter(
 /// Compares this month's spending with the user's monthly budget and alerts
 /// at 80% / when crossed (once each per month). Called after every sync and
 /// when the budget is changed.
+DateTime? _lastBudgetCheck;
+
+/// Spending checks after a sync / manual add / budget change: the monthly
+/// budget stages (when a budget is set) and the savings-plan alerts.
 final budgetCheckProvider = Provider<Future<void> Function()>((ref) => () async {
+      _lastBudgetCheck = DateTime.now();
       final profile = ref.read(profileProvider).value;
       final wid = ref.read(activeWorkspaceIdProvider);
-      if (profile == null || wid == null || profile.monthlyBudget == null) return;
-      await ref.read(budgetAlerterProvider).check(
+      if (profile == null || wid == null) return;
+      final currency = ref.read(activeWorkspaceProvider).value?.currency ?? profile.currency;
+      if (profile.monthlyBudget != null) {
+        await ref.read(budgetAlerterProvider).check(
+              uid: profile.uid,
+              workspaceId: wid,
+              budget: profile.monthlyBudget,
+              alerted: profile.budgetAlerts,
+              prefs: profile.notificationPrefs,
+              currency: currency,
+            );
+      }
+      await ref.read(savingsAlerterProvider).check(
             uid: profile.uid,
             workspaceId: wid,
-            budget: profile.monthlyBudget,
-            alerted: profile.budgetAlerts,
+            alerted: profile.savingsAlerts,
             prefs: profile.notificationPrefs,
-            currency: ref.read(activeWorkspaceProvider).value?.currency ?? profile.currency,
+            budget: profile.monthlyBudget,
+            currency: currency,
           );
     });
 

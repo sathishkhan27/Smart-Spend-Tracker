@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,9 +25,21 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 value: profile?.pref(e.key) ?? true,
                 onChanged: profile == null
                     ? null
-                    : (v) => ref.read(workspaceRepositoryProvider).updateProfile(profile.uid, {
+                    : (v) async {
+                        if (e.key == NotificationPrefKeys.moneyTips && !v) {
+                          // Tips are scheduled ahead on this phone: stop them now.
+                          unawaited(ref.read(notificationServiceProvider).cancelMoneyTips());
+                        }
+                        await ref.read(workspaceRepositoryProvider).updateProfile(profile.uid, {
                           'notificationPrefs': {...profile.notificationPrefs, e.key: v},
-                        }),
+                        });
+                        if (e.key == NotificationPrefKeys.moneyTips && v) {
+                          // Plan today's tips once the saved setting has reached the app.
+                          await ref.read(profileProvider.future);
+                          await Future<void>.delayed(const Duration(milliseconds: 800));
+                          unawaited(ref.read(budgetCheckProvider)());
+                        }
+                      },
               ),
           ]),
         ),

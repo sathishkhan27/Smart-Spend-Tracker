@@ -195,6 +195,12 @@ class WorkspaceRepository {
 
   // ---------------- Mapping ----------------
 
+  /// `{key: number}` map from Firestore as `{key: int}`; non-numbers dropped.
+  static Map<String, int> intMap(Object? raw) => {
+        for (final e in ((raw as Map?) ?? const {}).entries)
+          if (e.value is num) e.key as String: (e.value as num).toInt(),
+      };
+
   UserProfile _profile(String uid, Map<String, dynamic> d) {
     final consents = (d['consents'] as Map?) ?? const {};
     bool granted(String k) => (consents[k] as Map?)?['granted'] == true;
@@ -213,6 +219,7 @@ class WorkspaceRepository {
       themeMode: d['themeMode'] as String? ?? 'light',
       notificationPrefs: Map<String, bool>.from((d['notificationPrefs'] as Map?) ?? const {}),
       monthlyBudget: (d['monthlyBudget'] as num?)?.toDouble(),
+      savingsAlerts: intMap(d['savingsAlerts']),
       budgetAlerts: {
         for (final e in ((d['budgetAlerts'] as Map?) ?? const {}).entries)
           if (e.value is num) e.key as String: (e.value as num).toInt(),

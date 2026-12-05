@@ -1,4 +1,5 @@
 import '../category.dart';
+import '../transaction.dart';
 import '../transaction_enums.dart';
 
 class CategorizationResult {
@@ -50,11 +51,23 @@ class CategorizationEngine {
     // Income first: "NACH"/"ACH" also appear in EMI auto-debits, so dividend
     // credits must be claimed before the Loan EMI rule below.
     (_r(r'dividend|\bdiv\b|\bint\.? div|\bfin(?:al)? div|nach[\s\-:]*cr|n?ach[\s\-:]*credit|\be?ach[\s\-:]*cr?\b|\bach\s*/|\bn?ach\b'), Categories.investmentReturns, 'Dividend'),
-    (_r(r'swiggy|zomato|domino|pizza|kfc|mcdonald|burger|restaurant|cafe|starbucks|eatsure|dining|biryani|bakery|chai|tea'), Categories.food, 'Restaurants'),
+    // Specific shops before the broad Food / Shopping / Fuel rules below
+    // ("Prestige kitchen appliances" isn't a restaurant; "HP Gas" isn't petrol).
+    (_r(r'\blpg\b|indane|bharat ?gas|hp ?gas|cooking gas|gas ?(?:cylinder|booking|agency|bill|refill)|piped (?:natural )?gas|mahanagar gas|indraprastha gas|\bigl\b|adani (?:total )?gas|gail gas|gujarat gas|torrent gas'),
+        Categories.gas, 'Cooking gas'),
+    (_r(r'applianc|refrigerator|\bfridge|washing machine|microwave|\bmixer|\bgrinder|water purifier|aquaguard|kent ro|\bro service|geyser|water heater|vacuum cleaner|air cooler|air conditioner|\bifb\b|whirlpool|voltas|daikin|blue ?star|prestige|preethi|butterfly|bajaj electricals|pigeon|godrej appliances|chimney|induction'),
+        Categories.homeAppliances, 'Home appliances'),
+    (_r(r'electronics?|electricals?|croma|reliance digital|vijay sales|poorvika|sangeetha mobiles|lot mobiles|mobile ?(?:shop|store|world|point)|apple store|imagine store|samsung|\bmi store|xiaomi|oneplus|\bboat\b|laptop|\bdell\b|lenovo|headphone|earphone|charger|havells|anchor|polycab|finolex|\bwires?\b|\bled\b|\bbulbs?\b|electric shop|computers?'),
+        Categories.electronics, 'Electrical & electronics'),
+    (_r(r'\b(?:tea|chai|coffee)\b|chaayos|starbucks|cafe coffee day|\bccd\b|third wave|blue tokai|tea ?(?:stall|shop|point|house)|filter coffee'), Categories.teaCoffee, 'Tea & coffee'),
+    (_r(r'swiggy|zomato|domino|pizza|kfc|mcdonald|burger|restaurant|cafe|eatsure|dining|biryani|bakery'), Categories.food, 'Restaurants'),
     // Local eateries named on card / UPI spends ("KAUSHI FOODS", "Juice", "Sri Krishna Sweets").
-    (_r(r'\bfoods?\b|juice|sweets|snacks|bhava?n\b|bhawan|kitchen|dhaba|tiffin|canteen|\bmess\b|ice ?cream|eatery|caterers?'), Categories.food, 'Restaurants'),
+    (_r(r'foods?\b|juice|sweets|snacks|bhava?n\b|bhawan|kitchen|dhaba|tiffin|canteen|\bmess\b|ice ?cream|eatery|caterers?'), Categories.food, 'Restaurants'),
+    // Meat / fish shops after Food, so "KFC" or "chicken biryani" stay restaurants.
+    (_r(r'chicken|mutton|\bmeat|\bfish|sea ?food|licious|freshtohome|fresh to home|poultry|butcher|\beggs?\b|non[\s-]?veg|prawns?|\bcrabs?\b'), Categories.nonVeg, 'Meat & fish'),
+    (_r(r'vegetables?|veggies|sabzi|sabji|\bfruits?\b|fruit ?(?:shop|stall|mart)|farm ?fresh|uzhavar|koyambedu|\bkisan\b|green ?grocer'), Categories.vegetables, 'Vegetables & fruits'),
     (_r(r'bigbasket|blinkit|zepto|instamart|grofers|dmart|reliance fresh|more retail|jiomart|supermarket|grocer|kirana|nature.?s basket|spencer'), Categories.groceries, 'Groceries'),
-    (_r(r'amazon(?!\s*pay)|amazon\s*pay\s*india|flipkart|myntra|ajio|meesho|nykaa|tata ?cliq|croma|reliance digital|decathlon|ikea|lifestyle|shoppers stop|westside|mall|store|mart\b'), Categories.shopping, 'Online shopping'),
+    (_r(r'amazon(?!\s*pay)|amazon\s*pay\s*india|flipkart|myntra|ajio|meesho|nykaa|tata ?cliq|decathlon|ikea|lifestyle|shoppers stop|westside|mall|store|mart\b'), Categories.shopping, 'Online shopping'),
     (_r(r'uber|ola\b|olacabs|rapido|metro|irctc|redbus|namma yatri|bmtc|best bus|toll|fastag|parking'), Categories.transportation, 'Commute'),
     (_r(r'petrol|diesel|fuel|hpcl|bpcl|iocl|indian ?oil|bharat petroleum|hindustan petroleum|shell|nayara'), Categories.fuel, 'Fuel'),
     (_r(r'\brent\b|house rent|nobroker|rentpay|landlord'), Categories.rent, 'House rent'),
@@ -145,8 +158,37 @@ class CategorizationEngine {
     final name = (i.counterparty ?? '').trim();
     if (name.isEmpty) return false;
     final words = name.split(RegExp(r'\s+'));
-    final businessy = RegExp(r'(pvt|ltd|llp|limited|enterprises|store|services|technologies|traders|retail|india|payments|merchant)',
+    // "Paytm QR ••1011" etc. are shops paid by QR, not people.
+    final businessy = RegExp(r'(pvt|ltd|llp|limited|enterprises|store|services|technologies|traders|retail|india|payments|merchant|\bqr\b)',
         caseSensitive: false);
     return words.length >= 2 && words.length <= 4 && !businessy.hasMatch(name);
+  }
+}
+
+/// Moving saved transactions into the categories added later (Tea & Coffee,
+/// Non-Veg, Vegetables, Home Appliances, Electrical & Electronics, Gas).
+abstract final class Recategorize {
+  static const newCategoryIds = {'tea_coffee', 'non_veg', 'vegetables', 'home_appliances', 'electronics', 'gas'};
+
+  /// Where the old rules filed these payees before the new categories existed.
+  static const fromCategoryIds = {'food_dining', 'shopping', 'groceries', 'fuel', 'personal_transfer', 'others'};
+
+  /// The new category for [t], or null to leave it alone: only when the
+  /// current rules put it in a new category, it sits in one the old rules
+  /// would have used, and the user didn't choose its category (a correction
+  /// or a learned merchant rule sets confidence to 1).
+  static CategorizationResult? forSaved(FinancialTransaction t, CategorizationEngine engine) {
+    if (t.categoryConfidence >= 1 || !fromCategoryIds.contains(t.categoryId)) return null;
+    final r = engine.categorize(CategorizationInput(
+      direction: t.direction,
+      type: t.transactionType,
+      paymentMode: t.paymentMode,
+      merchant: t.merchant,
+      counterparty: t.counterparty,
+      narration: t.narration,
+      upiId: t.upiId,
+    ));
+    if (r.matchedBy == 'merchant-mapping' || !newCategoryIds.contains(r.category.id) || r.category.id == t.categoryId) return null;
+    return r;
   }
 }

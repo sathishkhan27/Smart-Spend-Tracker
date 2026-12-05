@@ -32,7 +32,7 @@ class TransactionDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Transaction')),
       body: txAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonDetail(),
         error: (e, _) => ErrorView(e),
         data: (tx) => tx == null
             ? const EmptyState(icon: Icons.delete_outline_rounded, title: 'Transaction not found')
@@ -50,6 +50,28 @@ class _Body extends ConsumerWidget {
   bool _canEdit(WidgetRef ref) {
     final uid = ref.read(authStateProvider).value?.uid;
     return uid == tx.ownerUserId || (ref.read(myMembershipProvider)?.isAdmin ?? false);
+  }
+
+  Future<void> _markDuplicate(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mark as duplicate?'),
+        content: const Text(
+            'This record stays in your history but is no longer counted in totals, budgets or the savings plan. You can undo it here any time.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark as duplicate')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(transactionRepositoryProvider).setStatus(tx.transactionId, TxStatus.duplicate);
+      if (context.mounted) showSnack(context, 'Marked as duplicate — not counted any more');
+    } catch (e) {
+      if (context.mounted) showSnack(context, 'Could not update. Try again.', error: true);
+    }
   }
 
   Future<void> _editCategory(BuildContext context, WidgetRef ref) async {
@@ -285,6 +307,37 @@ class _Body extends ConsumerWidget {
             subtitle: const Text('Exclude from income and expense (money moved between own accounts)'),
           ),
         ),
+        const SizedBox(height: 10),
+        // Manual fallback for a copy the automatic duplicate rules missed.
+        if (tx.status == TxStatus.duplicate)
+          AppCard(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            borderColor: AppColors.warning.withValues(alpha: 0.6),
+            child: Row(children: [
+              const Icon(Icons.content_copy_rounded, color: AppColors.warning),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Marked as duplicate', style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Not counted in any totals, budgets or plans.', style: context.text.labelSmall?.copyWith(color: context.secondaryText)),
+                ]),
+              ),
+              TextButton(
+                onPressed: () => ref.read(transactionRepositoryProvider).setStatus(tx.transactionId, TxStatus.success),
+                child: const Text('Not a duplicate'),
+              ),
+            ]),
+          )
+        else
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: ListTile(
+              leading: const Icon(Icons.content_copy_rounded),
+              title: const Text('Mark as duplicate', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('Same payment saved twice? Keep this record but stop counting it.'),
+              onTap: () => _markDuplicate(context, ref),
+            ),
+          ),
       ],
 
       if (isOwner && source != null) ...[

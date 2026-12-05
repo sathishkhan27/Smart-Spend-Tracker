@@ -4,9 +4,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, Color, WidgetsBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/errors/failures.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/utils/app_clock.dart';
 import '../../../core/utils/formatters.dart';
 import '../../transactions/domain/transaction.dart';
 import '../domain/notification_kind.dart';
@@ -197,6 +199,57 @@ class NotificationService {
     try {
       await _local.cancelAll();
     } catch (_) {}
+  }
+
+  /// Fixed ids for today's remaining money tips and tomorrow morning's.
+  static const moneyTipIds = [3101, 3102, 3103, 3104, 3105];
+
+  /// Replaces the scheduled money tips with [tips] (wall-clock times in the
+  /// workspace timezone). Past times are skipped. Inexact delivery: no
+  /// exact-alarm permission needed, and a few minutes' drift is fine here.
+  Future<void> scheduleMoneyTips(List<({DateTime at, String title, String body, String route})> tips) async {
+    await cancelMoneyTips();
+    final now = AppClock.now();
+    const kind = NotificationKind.tip;
+    final channel = kind.channel;
+    for (var i = 0; i < tips.length && i < moneyTipIds.length; i++) {
+      final t = tips[i];
+      if (!t.at.isAfter(now)) continue;
+      try {
+        await _local.zonedSchedule(
+          id: moneyTipIds[i],
+          title: t.title,
+          body: t.body,
+          scheduledDate: tz.TZDateTime(AppClock.location, t.at.year, t.at.month, t.at.day, t.at.hour, t.at.minute),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: t.route,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(
+              channel.id,
+              channel.label,
+              channelDescription: channel.description,
+              color: kind.color,
+              largeIcon: const DrawableResourceAndroidBitmap('splash_logo'),
+              subText: kind.label,
+              tag: 'money_tip',
+              category: AndroidNotificationCategory.recommendation,
+              styleInformation: BigTextStyleInformation(t.body, contentTitle: t.title),
+            ),
+            iOS: DarwinNotificationDetails(threadIdentifier: kind.type, subtitle: kind.label),
+          ),
+        );
+      } catch (e, s) {
+        ErrorHandler.log(e, s, 'notifications.scheduleTip');
+      }
+    }
+  }
+
+  Future<void> cancelMoneyTips() async {
+    for (final id in moneyTipIds) {
+      try {
+        await _local.cancel(id: id);
+      } catch (_) {}
+    }
   }
 
   /// Shows a styled notification.

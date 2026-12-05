@@ -125,7 +125,7 @@ class TransactionRepository {
   /// Flushes one outbox entry. Writes are idempotent: document IDs are
   /// deterministic and merges use arrayUnion.
   /// Fields a dedupe merge may fill in when the canonical record lacks them.
-  static const enrichableFields = ['referenceNumber', 'maskedAccountNumber', 'counterparty', 'bankName'];
+  static const enrichableFields = ['referenceNumber', 'maskedAccountNumber', 'counterparty', 'merchant', 'narration', 'bankName'];
 
   Future<void> applyOutbox(OutboxEntry e) async {
     final ref = _col.doc(e.txId);
@@ -184,21 +184,48 @@ class TransactionRepository {
     }
   }
 
+  /// True when [existing] is the raw handle of the QR that [parsed] now labels
+  /// (e.g. "Paytmqr2810050501011" vs "Paytm QR ••1011").
+  static bool isRawQrPayee(String existing, FinancialTransaction parsed) {
+    final upi = parsed.upiId;
+    if (upi == null || !(parsed.counterparty ?? '').contains(' QR')) return false;
+    String norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return norm(existing) == norm(upi.split('@').first);
+  }
+
+  /// The document's data, or null when it doesn't exist or isn't readable.
+  /// The rules check the stored `workspaceId`, so reading a deleted record
+  /// (or one from a workspace the user left) is denied rather than empty —
+  /// for repairs both simply mean "nothing to do".
+  Future<Map<String, dynamic>?> _readOrNull(DocumentReference<Map<String, dynamic>> ref) async {
+    try {
+      return (await ref.get()).data();
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied' || e.code == 'not-found') return null;
+      rethrow;
+    }
+  }
+
   /// Fills in a payee the record was saved without (an older parser missed
-  /// it), with the matching narration and search words. The category is
-  /// replaced only while it is still "Others" and the user hasn't set it.
-  /// Returns true when something changed.
+  /// it), with the matching narration and search words. Also replaces a raw
+  /// QR handle saved as the payee ("Paytmqr2810050501011") with its label
+  /// ("Paytm QR ••1011"), so old and new records for the same shop match for
+  /// duplicate detection. The category is replaced only while it is still
+  /// "Others" and the user hasn't set it. Returns true when something changed.
   Future<bool> fillMissingPayee(String id, FinancialTransaction parsed) async {
     final cp = parsed.counterparty;
     if (cp == null) return false;
     final ref = _col.doc(id);
-    final snap = await ref.get();
-    final d = snap.data();
-    if (d == null || d['counterparty'] != null) return false;
+    final d = await _readOrNull(ref);
+    if (d == null) return false;
+    final existing = d['counterparty'] as String?;
+    // Replace only a missing payee, a raw QR handle, or a QR label now that
+    // a message names the shop.
+    if (existing != null && !isRawQrPayee(existing, parsed) && preferPayee(existing, cp) == existing) return false;
     final recategorize = d['userCorrected'] != true && d['categoryId'] == Categories.others.id && parsed.categoryId != Categories.others.id;
     await ref.update({
       'counterparty': cp,
-      'merchant': d['merchant'] ?? parsed.merchant,
+      'merchant': d['merchant'] == null || d['merchant'] == existing ? parsed.merchant : d['merchant'],
       'narration': parsed.narration,
       'searchKeywords': FieldValue.arrayUnion(TransactionProcessor.buildSearchKeywords([cp, parsed.merchant, parsed.narration])),
       if (recategorize) ...{
@@ -254,6 +281,29 @@ class TransactionRepository {
     }
   }
 
+  /// Moves saved transactions to new categories in batches (400 writes per
+  /// commit). The category isn't marked as user-chosen, so later learning
+  /// still applies. Returns how many were updated.
+  Future<int> recategorize(List<(String id, CategoryDef category, String? subcategory, double confidence)> changes) async {
+    var done = 0;
+    for (var i = 0; i < changes.length; i += 400) {
+      final batch = _db.batch();
+      for (final (id, cat, sub, conf) in changes.skip(i).take(400)) {
+        batch.update(_col.doc(id), {
+          'categoryId': cat.id,
+          'categoryName': cat.name,
+          'categoryIcon': cat.iconKey,
+          'subcategory': sub,
+          'categoryConfidence': conf,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      done += changes.skip(i).take(400).length;
+    }
+    return done;
+  }
+
   Future<void> setStatus(String id, TxStatus status) => _col.doc(id).update({'status': status.name, 'updatedAt': FieldValue.serverTimestamp()});
 
   Future<void> setInternalTransfer(String id, bool value) =>
@@ -265,6 +315,22 @@ class TransactionRepository {
     } catch (e) {
       throw ErrorHandler.map(e);
     }
+  }
+
+  /// Deletes [id] only if it was created from the single message
+  /// [sourceKey] alone: owned by [uid], SMS-only, not edited by the user, and
+  /// no other message merged into it. Used to drop reminders an older parser
+  /// saved as transactions without touching real payments they were merged
+  /// into. Returns true when deleted.
+  Future<bool> deleteIfOnlyFrom(String id, String uid, String sourceKey) async {
+    final d = await _readOrNull(_col.doc(id));
+    if (d == null || d['ownerUserId'] != uid || d['userCorrected'] == true) return false;
+    final sources = List<String>.from(d['sources'] as List? ?? const []);
+    if (sources.length != 1 || sources.single != TxSource.sms.name) return false;
+    final ids = (await sourceDetails(id, uid))?.sourceMessageIds ?? const <String>[];
+    if (ids.length != 1 || ids.single != sourceKey) return false;
+    await delete(id, uid);
+    return true;
   }
 
   Future<void> delete(String id, String uid) async {

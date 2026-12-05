@@ -105,6 +105,20 @@ class SyncService {
 
   late TransactionProcessor _processor;
   final _index = <String, _Indexed>{};
+
+  /// Window of existing records to load into [_index], once, the first time
+  /// a message needs a duplicate check in this run.
+  ({String workspaceId, DateTime from, DateTime to})? _pendingIndex;
+
+  Future<void> _ensureIndex() async {
+    final w = _pendingIndex;
+    if (w == null) return;
+    _pendingIndex = null;
+    final existing = await transactions.candidatesBetween(w.workspaceId, w.from, w.to).catchError((_) => <FinancialTransaction>[]);
+    for (final t in existing) {
+      _index.putIfAbsent(t.transactionId, () => _Indexed(DedupeCandidate.fromTransaction(t), t.sources, owner: t.ownerUserId));
+    }
+  }
   final _new = <FinancialTransaction>[];
 
   Future<SyncResult> _run(SyncRequest req) async {
@@ -123,13 +137,13 @@ class SyncService {
       );
       final now = DateTime.now().toUtc();
       final windowStart = now.subtract(Duration(days: (req.initial ? AppConfig.initialSyncDays : 45) + 2));
-      final existing = await transactions.candidatesBetween(wid, windowStart, now.add(const Duration(days: 2))).catchError((_) => <FinancialTransaction>[]);
+      // The duplicate-check index is loaded only when a message actually
+      // needs processing (see _ensureIndex) — most runs find nothing new, and
+      // loading it reads every transaction in the window.
+      _pendingIndex = (workspaceId: wid, from: windowStart, to: now.add(const Duration(days: 2)));
       _cardNumbers
         ..clear()
         ..addAll(cards == null ? const <String>{} : await cards!.cardNumbers(wid));
-      for (final t in existing) {
-        _index[t.transactionId] = _Indexed(DedupeCandidate.fromTransaction(t), t.sources, owner: t.ownerUserId);
-      }
     } catch (e, s) {
       ErrorHandler.log(e, s, 'sync.connect');
     }
@@ -137,6 +151,7 @@ class SyncService {
     // Flush anything left over from a previous interrupted run first.
     await _flush(uid);
     await _repairSmsDuplicates(req.ctx);
+    await _recategorizeExisting(req.ctx);
 
     if (req.includeSms) await _syncSms(req);
     if (req.includeGmail) await _syncGmail(req);
@@ -145,7 +160,7 @@ class SyncService {
     await _flush(uid);
 
     _emit(_state.copyWith(stage: SyncStage.generating));
-    await _detectRecurring(req.ctx);
+    if (await _recurringDue(uid)) await _detectRecurring(req.ctx);
 
     final failedAll = _state.sources.isNotEmpty && _state.sources.values.every((s) => s.status == SourceSyncStatus.failed);
     _emit(_state.copyWith(stage: failedAll ? SyncStage.failed : SyncStage.completed, finishedAt: DateTime.now(), queued: await local.pendingCount(uid)));
@@ -181,6 +196,7 @@ class SyncService {
     _emit(_state.copyWith(stage: SyncStage.scanningSms).withSource('sms', const SourceState(SourceSyncStatus.running)));
     try {
       await _rescanAfterParserUpgrade(req.ctx);
+      await _removeSavedReminders(req.ctx);
       final cursorKey = '$uid:sms_last_id';
       final afterId = int.tryParse(await local.cursor(cursorKey) ?? '') ?? 0;
       final since = DateTime.now().subtract(Duration(days: AppConfig.initialSyncDays));
@@ -261,6 +277,7 @@ class SyncService {
     final already = await local.processedKeys(uid, messages.map((m) => m.sourceKey));
     // Same SMS seen under another id (live broadcast vs inbox row).
     final seenContent = await local.processedKeys(uid, messages.expand(DuplicateDetector.smsContentKeys));
+    if (messages.any((m) => !already.contains(m.sourceKey))) await _ensureIndex();
     final ledger = <String, ({String status, String? txId})>{};
     var queued = 0;
     var identified = 0, categorized = 0, duplicates = 0, review = 0;
@@ -361,7 +378,13 @@ class SyncService {
   static Map<String, dynamic> _missingFields(DedupeCandidate existing, FinancialTransaction incoming) => {
         if (existing.referenceNumber == null && incoming.referenceNumber != null) 'referenceNumber': incoming.referenceNumber,
         if (existing.maskedAccount == null && incoming.maskedAccountNumber != null) 'maskedAccountNumber': incoming.maskedAccountNumber,
-        if (existing.counterparty == null && incoming.counterparty != null) 'counterparty': incoming.counterparty,
+        // Missing, or only a QR label while this message names the shop
+        // (narration and merchant follow the new name).
+        if (incoming.counterparty != null && preferPayee(existing.counterparty, incoming.counterparty) != existing.counterparty) ...{
+          'counterparty': incoming.counterparty,
+          'merchant': incoming.merchant,
+          'narration': incoming.narration,
+        },
         if (existing.bankName == null && incoming.bankName != null) 'bankName': incoming.bankName,
       };
 
@@ -454,8 +477,42 @@ class SyncService {
   /// v8: replay card messages so stale card dates are rebuilt;
   /// v9: rebuild card payments too (refunds were once counted as payments);
   /// v10: card-spend payees ("…for UPI-…-Juice", "…on TATAPLAYLTD") filled in
-  /// on records saved without one, with their category).
-  static const _parserVersion = 10;
+  /// on records saved without one, with their category;
+  /// v11: merchant QR payees ("Paytm QR ••1011") filled in the same way).
+  static const _parserVersion = 11;
+
+  /// One-time clean-up of reminders an older parser saved as transactions
+  /// (EMI / bill notices like "EMI … will be debited on 05-Dec", "kindly make
+  /// payment"). Re-reads the sync window's SMS on the device, and deletes a
+  /// saved record only when that reminder alone created it (see
+  /// [TransactionRepository.deleteIfOnlyFrom]). Bump the key suffix to rerun.
+  Future<void> _removeSavedReminders(ProcessingContext ctx) async {
+    final uid = ctx.userId;
+    final key = '$uid:remove_saved_reminders_v1';
+    if (await local.cursor(key) == '1') return;
+    try {
+      await for (final page in sms.read(since: DateTime.now().subtract(const Duration(days: AppConfig.initialSyncDays)))) {
+        final reminders = page.where((m) => TransactionParser.isReminder(m.body.trim())).toList();
+        if (reminders.isEmpty) continue;
+        final saved = await local.processedTxIds(uid, reminders.map((m) => m.sourceKey));
+        final ledger = <String, ({String status, String? txId})>{};
+        for (final m in reminders) {
+          final id = saved[m.sourceKey];
+          if (id == null) continue;
+          try {
+            if (await transactions.deleteIfOnlyFrom(id, uid, m.sourceKey)) _index.remove(id);
+          } catch (e, s) {
+            ErrorHandler.log(e, s, 'sync.removeReminder'); // not ours / already gone — skip
+          }
+          ledger[m.sourceKey] = (status: 'ignored', txId: null);
+        }
+        if (ledger.isNotEmpty) await local.markProcessed(uid, ledger);
+      }
+      await local.setCursor(key, '1');
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'sync.removeReminders'); // retried on the next sync
+    }
+  }
 
   /// One-time look-back over the last 45 days (the duplicate-check window) after a parser upgrade:
   /// previously skipped messages are re-read (new transactions such as NACH
@@ -543,6 +600,31 @@ class SyncService {
     }
   }
 
+  /// One-time: moves this user's saved transactions into the categories
+  /// added later (Tea & Coffee, Non-Veg, Vegetables, Home Appliances,
+  /// Electrical & Electronics, Gas) where the current rules now put them —
+  /// never one whose category the user chose (see [Recategorize.forSaved]).
+  /// Bump the key suffix when new categories are added again.
+  Future<void> _recategorizeExisting(ProcessingContext ctx) async {
+    final uid = ctx.userId;
+    final key = '$uid:recategorize_new_categories_v1';
+    if (await local.cursor(key) == '1') return;
+    try {
+      final now = DateTime.now().toUtc();
+      final all = await transactions.candidatesBetween(
+          ctx.workspaceId, now.subtract(const Duration(days: AppConfig.initialSyncDays + 2)), now.add(const Duration(days: 2)));
+      final changes = [
+        for (final t in all)
+          if (t.ownerUserId == uid)
+            if (Recategorize.forSaved(t, _processor.categorizer) case final r?) (t.transactionId, r.category, r.subcategory, r.confidence),
+      ];
+      if (changes.isNotEmpty) await transactions.recategorize(changes);
+      await local.setCursor(key, '1');
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'sync.recategorize'); // retried on the next sync
+    }
+  }
+
   final _pendingCreates = <String>{};
   final _pendingPayloads = <String, Map<String, dynamic>>{};
   int _tick = 0;
@@ -612,6 +694,15 @@ class SyncService {
     }
   }
 
+  /// Recurring detection reads up to a year of transactions, so it runs only
+  /// when this sync found new transactions or due reminders, or once a day
+  /// (to pick up edits made in the app). Same data gives the same result.
+  Future<bool> _recurringDue(String uid) async {
+    if (_new.isNotEmpty || _dues.isNotEmpty) return true;
+    final last = int.tryParse(await local.cursor('$uid:recurring_at') ?? '');
+    return last == null || DateTime.now().millisecondsSinceEpoch - last > const Duration(hours: 20).inMilliseconds;
+  }
+
   Future<void> _detectRecurring(ProcessingContext ctx) async {
     try {
       final now = AppClock.now();
@@ -620,6 +711,7 @@ class SyncService {
       await recurring.upsertSuggestions(ctx.workspaceId, ctx.userId, suggestions);
       final recent = now.subtract(const Duration(days: 45));
       await _applyDues(ctx, txs.where((t) => AppClock.toLocal(t.transactionDate).isAfter(recent)));
+      await local.setCursor('${ctx.userId}:recurring_at', '${DateTime.now().millisecondsSinceEpoch}');
     } catch (e, s) {
       ErrorHandler.log(e, s, 'sync.recurring');
       await _applyDues(ctx, const []); // still save reminders found this run
@@ -636,6 +728,7 @@ class SyncService {
     final existing = await transactions
         .candidatesBetween(ctx.workspaceId, now.subtract(const Duration(days: 3)), now.add(const Duration(days: 1)))
         .catchError((_) => <FinancialTransaction>[]);
+    _pendingIndex = null;
     _index
       ..clear()
       ..addEntries(existing.map((t) => MapEntry(t.transactionId, _Indexed(DedupeCandidate.fromTransaction(t), t.sources, owner: t.ownerUserId))));

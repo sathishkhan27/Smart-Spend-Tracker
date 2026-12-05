@@ -1,28 +1,39 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/brand_backdrop.dart';
 import '../../../core/widgets/common.dart';
 
-/// Animated launch screen. Starts on the same navy as the native Android
-/// splash (no flash), then the aurora backdrop, orbiting rings, logo and
-/// wordmark animate in. Motion stops when the OS asks to reduce it.
+/// Launch screen that continues the native splash as one screen: the logo
+/// starts centred on navy, like the system splash, then glides up while
+/// the aurora backdrop, orbit rings, wordmark and loader animate in.
+/// Motion stops when the OS asks to reduce it.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
+
+  /// Where the logo settles (fraction of the screen height); the app-lock
+  /// screen uses the same spot so unlocking doesn't jump.
+  static const logoCenter = 0.40;
+  static const logoSize = 104.0;
+
+  /// Close to the system splash icon, so the hand-over isn't noticeable.
+  static const _startSize = 140.0;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
-  /// One-shot entrance (logo, text, footer).
-  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+  /// One-shot entrance: logo glide, then backdrop, text and footer.
+  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   /// Continuous drift / rotation of the backdrop and orbits.
   late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 14));
 
-  /// Ripple pulse from the logo.
+  /// Ripple pulse from the logo, and the loader sweep.
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
 
   @override
@@ -52,87 +63,111 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final bg = _phase(0, 0.45, Curves.easeOut);
-    final logo = _phase(0.08, 0.5, Curves.easeOutBack);
-    final title = _phase(0.3, 0.7);
-    final tagline = _phase(0.45, 0.85);
-    final footer = _phase(0.6, 1);
+    final move = _phase(0.05, 0.45, Curves.easeInOutCubic);
+    final bg = _phase(0.15, 0.6, Curves.easeOut);
+    final title = _phase(0.4, 0.75);
+    final tagline = _phase(0.5, 0.88);
+    final footer = _phase(0.65, 1);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: AppColors.navy,
-      body: Stack(fit: StackFit.expand, children: [
-        // Backdrop fades in over the native-splash navy.
-        FadeTransition(
-          opacity: bg,
-          child: RepaintBoundary(child: CustomPaint(painter: _AuroraPainter(_loop))),
-        ),
-        SafeArea(
-          child: Column(children: [
-            const Spacer(flex: 5),
-            // Logo with orbit rings and ripples.
-            SizedBox(
-              width: 280,
-              height: 280,
-              child: Stack(alignment: Alignment.center, children: [
-                FadeTransition(
-                  opacity: bg,
-                  child: RepaintBoundary(child: CustomPaint(size: const Size(280, 280), painter: _OrbitPainter(_loop, _pulse))),
+      body: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth, h = box.maxHeight;
+        final endY = h * SplashScreen.logoCenter;
+        return Stack(fit: StackFit.expand, children: [
+          // Backdrop fades in over the native-splash navy.
+          FadeTransition(opacity: bg, child: RepaintBoundary(child: CustomPaint(painter: AuroraPainter(_loop)))),
+          // Orbit rings and ripples around where the logo settles.
+          Positioned(
+            left: w / 2 - 140,
+            top: endY - 140,
+            width: 280,
+            height: 280,
+            child: FadeTransition(
+              opacity: bg,
+              child: RepaintBoundary(child: CustomPaint(painter: _OrbitPainter(_loop, _pulse))),
+            ),
+          ),
+          // The logo: from the centre (where the system splash showed it) to its spot.
+          AnimatedBuilder(
+            animation: move,
+            builder: (_, child) {
+              final t = move.value;
+              const start = SplashScreen._startSize;
+              final cy = lerpDouble(h / 2, endY, t)!;
+              // Scaled, not resized: the logo image is decoded once at the
+              // start size (resizing re-decoded it every frame → blank tile).
+              return Positioned(
+                left: w / 2 - start / 2,
+                top: cy - start / 2,
+                width: start,
+                height: start,
+                child: Transform.scale(
+                  scale: lerpDouble(1, SplashScreen.logoSize / start, t)!,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(start * 0.24),
+                      boxShadow: [BoxShadow(color: AppColors.blue.withValues(alpha: 0.55 * t), blurRadius: 70, spreadRadius: 8)],
+                    ),
+                    child: child,
+                  ),
                 ),
-                FadeTransition(
-                  opacity: logo,
-                  child: ScaleTransition(
-                    scale: Tween(begin: 0.6, end: 1.0).animate(logo),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(color: AppColors.blue.withValues(alpha: 0.55), blurRadius: 60, spreadRadius: 6)],
+              );
+            },
+            child: const AppLogo(size: SplashScreen._startSize, shadow: false),
+          ),
+          // Wordmark and tagline under the settled logo.
+          Positioned(
+            left: 24,
+            right: 24,
+            top: endY + 120,
+            child: Column(children: [
+              _SlideFade(
+                animation: title,
+                child: Text.rich(
+                  const TextSpan(children: [
+                    TextSpan(text: 'Smart'),
+                    TextSpan(text: 'Spend', style: TextStyle(color: AppColors.mint)),
+                  ]),
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        color: Colors.white,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
                       ),
-                      child: const AppLogo(size: 104, shadow: false),
-                    ),
-                  ),
                 ),
-              ]),
-            ),
-            const SizedBox(height: 6),
-            _SlideFade(
-              animation: title,
-              child: Text.rich(
-                const TextSpan(children: [
-                  TextSpan(text: 'Smart'),
-                  TextSpan(text: 'Spend', style: TextStyle(color: AppColors.mint)),
-                ]),
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                    ),
               ),
-            ),
-            const SizedBox(height: 4),
-            _SlideFade(
-              animation: tagline,
-              child: Column(children: [
-                // Tagline letter-spacing eases open as it appears.
-                AnimatedBuilder(
-                  animation: tagline,
-                  builder: (_, __) => Text(
-                    'TRACKER',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.65),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2 + 4 * tagline.value,
+              const SizedBox(height: 4),
+              _SlideFade(
+                animation: tagline,
+                child: Column(children: [
+                  AnimatedBuilder(
+                    animation: tagline,
+                    builder: (_, __) => Text(
+                      'TRACKER',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 2 + 4 * tagline.value,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text('Your money, understood automatically',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13.5, fontWeight: FontWeight.w500)),
-              ]),
-            ),
-            const Spacer(flex: 6),
-            FadeTransition(
+                  const SizedBox(height: 14),
+                  Text('Your money, understood automatically',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13.5, fontWeight: FontWeight.w500)),
+                ]),
+              ),
+            ]),
+          ),
+          // Loader and trust line.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: bottomInset + 22,
+            child: FadeTransition(
               opacity: footer,
               child: Column(children: [
                 _ShimmerBar(animation: _pulse),
@@ -140,15 +175,17 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(Icons.lock_rounded, size: 13, color: Colors.white.withValues(alpha: 0.55)),
                   const SizedBox(width: 6),
-                  Text('Private  •  Secure  •  Automatic',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                  Flexible(
+                    child: Text('Private  •  Secure  •  Automatic',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                  ),
                 ]),
-                const SizedBox(height: 22),
               ]),
             ),
-          ]),
-        ),
-      ]),
+          ),
+        ]);
+      }),
     );
   }
 }
@@ -210,72 +247,6 @@ class _ShimmerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShimmerPainter old) => old.t != t;
-}
-
-/// Navy→blue gradient with drifting aurora glows, a fine dot grid and
-/// sparkles that float upwards.
-class _AuroraPainter extends CustomPainter {
-  _AuroraPainter(this.t) : super(repaint: t);
-  final Animation<double> t;
-
-  static const _violet = Color(0xFF7C5CFF);
-  static const _cyan = Color(0xFF00C2FF);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final a = t.value * 2 * math.pi;
-    final rect = Offset.zero & size;
-
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0B1A33), AppColors.navy, Color(0xFF1C3F86), Color(0xFF2A5FCB)],
-          stops: [0, 0.35, 0.75, 1],
-        ).createShader(rect),
-    );
-
-    void glow(Offset c, double r, Color color, double alpha) => canvas.drawCircle(
-          c,
-          r,
-          Paint()..shader = RadialGradient(colors: [color.withValues(alpha: alpha), color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: r)),
-        );
-    final u = math.min(w, h);
-    glow(Offset(w * (0.85 + 0.08 * math.cos(a)), h * (0.12 + 0.05 * math.sin(a))), u * 0.75, AppColors.blue, 0.55);
-    glow(Offset(w * (0.1 + 0.08 * math.sin(a + 1)), h * (0.32 + 0.06 * math.cos(a))), u * 0.6, _violet, 0.32);
-    glow(Offset(w * (0.25 + 0.1 * math.cos(a + 2)), h * (0.9 + 0.04 * math.sin(a * 2))), u * 0.7, AppColors.mint, 0.22);
-    glow(Offset(w * (0.95 + 0.05 * math.sin(a + 3)), h * (0.78 + 0.05 * math.cos(a + 1))), u * 0.5, _cyan, 0.2);
-
-    // Fine dot grid, brighter near the top.
-    final dot = Paint();
-    const gap = 22.0;
-    for (var y = gap / 2; y < h * 0.55; y += gap) {
-      final fade = 1 - y / (h * 0.55);
-      dot.color = Colors.white.withValues(alpha: 0.06 * fade);
-      for (var x = gap / 2; x < w; x += gap) {
-        canvas.drawCircle(Offset(x, y), 0.9, dot);
-      }
-    }
-
-    // Sparkles rising slowly (deterministic positions, looped).
-    final sparkle = Paint();
-    for (var i = 0; i < 26; i++) {
-      final seed = (i * 7919) % 1000 / 1000;
-      final speed = 0.6 + (i % 5) * 0.15;
-      final p = (t.value * speed + seed) % 1;
-      final x = w * ((i * 37 % 100) / 100) + 8 * math.sin(a * 2 + i);
-      final y = h * (1.05 - p * 1.1);
-      final twinkle = 0.25 + 0.5 * (0.5 + 0.5 * math.sin(a * 3 + i));
-      sparkle.color = (i % 4 == 0 ? AppColors.mint : Colors.white).withValues(alpha: twinkle * (1 - (p - 0.5).abs() * 1.4).clamp(0, 1));
-      canvas.drawCircle(Offset(x, y), 1 + (i % 3) * 0.6, sparkle);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_AuroraPainter old) => false;
 }
 
 /// Ripples expanding from the logo plus two tilted orbit rings with coins.

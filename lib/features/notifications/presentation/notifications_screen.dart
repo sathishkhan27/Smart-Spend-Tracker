@@ -74,7 +74,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ],
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const SkeletonList(rows: 7, headers: false, trailing: false, padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8)),
         error: (e, _) => ErrorView(e),
         data: (all) {
           final list = all.where(_matches).toList();

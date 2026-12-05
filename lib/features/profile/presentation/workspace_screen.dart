@@ -117,7 +117,7 @@ class WorkspaceScreen extends ConsumerWidget {
         ]),
         const SectionHeader('Members', subtitle: 'Members see shared transactions — never each other\'s inbox or source messages.'),
         members.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const SkeletonList(rows: 4, headers: false, trailing: false, padding: EdgeInsets.symmetric(vertical: 8)),
           error: (e, _) => ErrorView(e),
           data: (list) => AppCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
