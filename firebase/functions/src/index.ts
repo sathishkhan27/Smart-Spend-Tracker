@@ -8,6 +8,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { advance, contribution, daysUntil, OVERDUE_GRACE_DAYS, reminderFor, sameContribution, statDelta, TxData } from './stats';
+import { FESTIVAL_LANGUAGES, festivalMessage, FestivalRemoteConfig, festivalsStartingOn, indiaNow } from './festivals';
 
 initializeApp();
 // Small instances: these functions mostly wait on Firestore/FCM, so a
@@ -33,7 +34,7 @@ type PrefKey = 'newTransaction' | 'syncCompleted' | 'upcomingPayments' | 'uncate
 // (lib/features/notifications/domain/notification_kind.dart).
 // v2 channels play the app's custom "ding" (res/raw/notification_ding.mp3).
 const channelFor = (type: string): string =>
-  ({ upcoming: 'ss_reminders_v2', overdue: 'ss_alerts_v2', unusual: 'ss_alerts_v2', workspace: 'ss_workspace_v2', sync: 'ss_sync' } as Record<string, string>)[type] ??
+  ({ upcoming: 'ss_reminders_v2', overdue: 'ss_alerts_v2', unusual: 'ss_alerts_v2', workspace: 'ss_workspace_v2', sync: 'ss_sync', festival: 'ss_festival' } as Record<string, string>)[type] ??
   'ss_transactions_v2';
 const NOTIFICATION_SOUND = 'notification_ding';
 const IOS_NOTIFICATION_SOUND = 'notification_ding.caf';
@@ -370,4 +371,51 @@ export const dailyReminders = onSchedule({ schedule: 'every day 09:00', timeZone
       members.docs.map((m) => notifyUser(m.data().userId, 'upcomingPayments', title, body, days < 0 ? 'overdue' : 'upcoming', '/upcoming', `due_${doc.id}`)),
     );
   }
+});
+
+// ---------------------------------------------------------------------------
+// Festival wishes: one push per festival per year, on its first day, at the
+// configured hour (India time, default 08:00). Sent to language topics the
+// app subscribes to when the user keeps festival wishes on, so it costs one
+// config read per run and no per-user reads. `festival_notifications` is the
+// delivery history and the duplicate guard.
+// ---------------------------------------------------------------------------
+
+export const festivalWishes = onSchedule({ schedule: 'every 1 hours', timeZone: 'Asia/Kolkata' }, async () => {
+  const cfg = ((await db.collection('app_config').doc('festivals').get()).data() ?? {}) as FestivalRemoteConfig;
+  const { date, hour } = indiaNow();
+  const sendHour = typeof cfg.notificationHour === 'number' && cfg.notificationHour >= 0 && cfg.notificationHour <= 23 ? Math.floor(cfg.notificationHour) : 8;
+  if (hour !== sendHour) return;
+  const today = festivalsStartingOn(date, cfg);
+  if (today.length === 0) return;
+  // One wish a day: the highest-priority festival; others are named in the app.
+  const f = today[0];
+  const key = `${f.id}_${f.year}`;
+  const history = db.collection('festival_notifications').doc(key);
+  try {
+    // create() fails if this festival/year was already sent (no duplicates).
+    await history.create({ festivalId: f.id, year: f.year, date, startedAt: FieldValue.serverTimestamp(), alsoToday: today.slice(1).map((x) => x.id) });
+  } catch {
+    logger.info('festival wish already sent', { key });
+    return;
+  }
+  const tag = `festival_${key}`;
+  const results: Record<string, string> = {};
+  for (const lang of FESTIVAL_LANGUAGES) {
+    const { title, body } = festivalMessage(f, lang);
+    try {
+      results[lang] = await getMessaging().send({
+        topic: `festival_wishes_${lang}`,
+        notification: { title, body, ...(f.imageUrl ? { imageUrl: f.imageUrl } : {}) },
+        data: { type: 'festival', route: '/home', tag, festivalId: f.id },
+        android: { priority: 'high', notification: { channelId: channelFor('festival'), tag, icon: 'ic_notification', color: colorFor('festival') } },
+        apns: { headers: { 'apns-collapse-id': tag }, payload: { aps: { 'thread-id': 'festival', 'mutable-content': 1 } } },
+      });
+    } catch (e) {
+      results[lang] = `error: ${(e as Error).message}`;
+      logger.error('festival wish failed', { key, lang, error: (e as Error).message });
+    }
+  }
+  await history.update({ sentAt: FieldValue.serverTimestamp(), results, title: f.greetingEn });
+  logger.info('festival wish sent', { key, results });
 });

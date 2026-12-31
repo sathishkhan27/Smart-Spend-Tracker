@@ -100,21 +100,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
   }
 
+  Color get _tone => _direction == TxDirection.inflow ? AppColors.income : AppColors.expense;
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Add transaction')),
         body: Form(
           key: _form,
           child: ListView(padding: const EdgeInsets.all(20), children: [
-            SegmentedButton<TxDirection>(
-              segments: const [
-                ButtonSegment(value: TxDirection.outflow, label: Text('Expense'), icon: Icon(Icons.north_east_rounded)),
-                ButtonSegment(value: TxDirection.inflow, label: Text('Income'), icon: Icon(Icons.south_west_rounded)),
-              ],
-              selected: {_direction},
-              onSelectionChanged: (s) => setState(() {
-                _direction = s.first;
+            // Expense / Income: the chosen side takes its own colour (red /
+            // green), which also tints the amount and the Save button.
+            _DirectionToggle(
+              value: _direction,
+              onChanged: (d) => setState(() {
+                if (d == _direction) return;
+                _direction = d;
                 _category = _direction == TxDirection.inflow ? Categories.otherIncome : Categories.food;
+                _sub = null;
               }),
             ),
             const SizedBox(height: 20),
@@ -123,8 +125,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
-              style: context.text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-              decoration: const InputDecoration(prefixText: '₹ ', hintText: '0'),
+              style: context.text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: _tone),
+              decoration: InputDecoration(
+                prefixText: '${_direction == TxDirection.inflow ? '+' : '−'} ₹ ',
+                prefixStyle: context.text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: _tone),
+                hintText: '0',
+                helperText: _direction == TxDirection.inflow ? 'Money received' : 'Money spent',
+                helperStyle: TextStyle(color: _tone, fontWeight: FontWeight.w600),
+              ),
               validator: (v) {
                 final d = double.tryParse((v ?? '').replaceAll(',', ''));
                 return d == null || d <= 0 ? 'Enter a valid amount' : null;
@@ -179,8 +187,73 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             const SizedBox(height: 14),
             TextFormField(controller: _note, decoration: const InputDecoration(labelText: 'Note (optional)')),
             const SizedBox(height: 24),
-            FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Save transaction')),
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              style: FilledButton.styleFrom(backgroundColor: _tone, foregroundColor: Colors.white),
+              child: Text(_busy ? 'Saving…' : (_direction == TxDirection.inflow ? 'Save income' : 'Save expense')),
+            ),
           ]),
         ),
       );
+}
+
+/// Two-sided Expense / Income switch. The selected side is filled with its
+/// own colour — red for expense, green for income — so the two states can't
+/// be mistaken for each other.
+class _DirectionToggle extends StatelessWidget {
+  const _DirectionToggle({required this.value, required this.onChanged});
+  final TxDirection value;
+  final ValueChanged<TxDirection> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDark;
+    Widget side(TxDirection d, String label, IconData icon, Color color) {
+      final on = value == d;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(d),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              height: 48,
+              decoration: BoxDecoration(
+                color: on ? color : Colors.transparent,
+                borderRadius: BorderRadius.circular(13),
+                boxShadow: on ? [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))] : null,
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(color: on ? Colors.white.withValues(alpha: 0.22) : color.withValues(alpha: dark ? 0.25 : 0.12), shape: BoxShape.circle),
+                  child: Icon(icon, size: 15, color: on ? Colors.white : color),
+                ),
+                const SizedBox(width: 8),
+                Text(label, style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? Colors.white : (dark ? Colors.white70 : AppColors.textSecondary))),
+                if (on) ...[const SizedBox(width: 6), const Icon(Icons.check_rounded, size: 16, color: Colors.white)],
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: dark ? Colors.white10 : AppColors.navy.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Row(children: [
+        side(TxDirection.outflow, 'Expense', Icons.north_east_rounded, AppColors.expense),
+        const SizedBox(width: 4),
+        side(TxDirection.inflow, 'Income', Icons.south_west_rounded, AppColors.income),
+      ]),
+    );
+  }
 }

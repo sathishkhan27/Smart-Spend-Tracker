@@ -13,7 +13,9 @@ enum NotificationChannel {
   alerts('ss_alerts_v2', 'Important alerts', 'Overdue payments, unusual spending, budget and savings-plan alerts', high: true),
   workspace('ss_workspace_v2', 'Workspace activity', 'Transactions added by members of your shared workspace'),
   sync('ss_sync', 'Sync status', 'Background sync results', silent: true),
-  tips('ss_tips', 'Money tips', 'Daily spending limits, progress and saving tips');
+  tips('ss_tips', 'Money tips', 'Daily spending limits, progress and saving tips'),
+  festival('ss_festival', 'Festival wishes', 'Greetings on festival days'),
+  downloads('ss_downloads', 'Downloads', 'Report download progress', silent: true);
 
   /// Raw resource (android/app/src/main/res/raw/notification_ding.mp3).
   static const sound = 'notification_ding';
@@ -42,6 +44,7 @@ enum NotificationKind {
   budget('budget', 'Budget', Icons.account_balance_wallet_rounded, AppColors.expense, NotificationChannel.alerts),
   savings('savings', 'Savings plan', Icons.savings_rounded, AppColors.income, NotificationChannel.alerts),
   tip('tip', 'Money tip', Icons.tips_and_updates_rounded, AppColors.income, NotificationChannel.tips),
+  festival('festival', 'Festival', Icons.celebration_rounded, Color(0xFFE09A1F), NotificationChannel.festival),
   uncategorized('uncategorized', 'Needs review', Icons.help_outline_rounded, Color(0xFF7B8495), NotificationChannel.transactions),
   workspace('workspace', 'Workspace', Icons.groups_rounded, Color(0xFF6250D6), NotificationChannel.workspace),
   sync('sync', 'Sync', Icons.cloud_done_rounded, AppColors.income, NotificationChannel.sync),
@@ -59,7 +62,7 @@ enum NotificationKind {
         upcoming || overdue => NotificationFilter.reminders,
         transaction || uncategorized || workspace => NotificationFilter.transactions,
         unusual || budget || savings || syncFailed => NotificationFilter.alerts,
-        sync || tip => NotificationFilter.all,
+        sync || tip || festival => NotificationFilter.all,
       };
 
   static NotificationKind fromType(String? type) => switch (type) {
@@ -69,6 +72,7 @@ enum NotificationKind {
         'budget' => budget,
         'savings' => savings,
         'tip' => tip,
+        'festival' => festival,
         'uncategorized' => uncategorized,
         'workspace' => workspace,
         'sync' => sync,

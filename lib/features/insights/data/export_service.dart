@@ -16,6 +16,12 @@ import '../../transactions/domain/transaction.dart';
 class ExportService {
   String _money(double v, String c) => Fmt.money(v, currency: c, precise: true).replaceAll('₹', 'Rs ');
 
+  /// File name and type of the report for [period], without building it.
+  static String fileName(DateRangePeriod period, {required bool pdf}) =>
+      'smart_spend_${period.label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}.${pdf ? 'pdf' : 'xlsx'}';
+  static String mimeType({required bool pdf}) =>
+      pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
   Future<File> buildPdf({
     required String workspaceName,
     required DateRangePeriod period,

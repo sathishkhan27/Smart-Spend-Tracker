@@ -170,6 +170,13 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // App-wide configuration (festival calendar, greetings, artwork links):
+    // readable by signed-in users, edited only from the Firebase console.
+    match /app_config/{doc} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /notifications/{id} {
       allow read: if signedIn() && resource.data.userId == uid();
       allow create: if signedIn() && request.resource.data.userId == uid();

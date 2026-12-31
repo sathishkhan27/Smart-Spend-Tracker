@@ -1,0 +1,818 @@
+{
+  "years": [
+    2027,
+    2028,
+    2029,
+    2030,
+    2031,
+    2032
+  ],
+  "festivals": {
+    "pongal": {
+      "category": "tamil",
+      "priority": 120,
+      "days": 1,
+      "nameTa": "பொங்கல்",
+      "nameEn": "Pongal",
+      "greetingTa": "இனிய பொங்கல் நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Pongal!",
+      "wishTa": "உங்கள் வாழ்வில் மகிழ்ச்சியும், செழிப்பும், ஆரோக்கியமும் பொங்கட்டும்!",
+      "wishEn": "May joy, prosperity and good health overflow in your life!"
+    },
+    "mattu_pongal": {
+      "category": "tamil",
+      "priority": 118,
+      "days": 1,
+      "nameTa": "மாட்டுப் பொங்கல்",
+      "nameEn": "Mattu Pongal",
+      "greetingTa": "இனிய மாட்டுப் பொங்கல் நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Mattu Pongal!",
+      "wishTa": "உழவுக்குத் துணை நிற்கும் கால்நடைகளைப் போற்றுவோம்; வளம் பெருகட்டும்!",
+      "wishEn": "Honouring the cattle that stand by our farmers. May abundance grow!"
+    },
+    "kaanum_pongal": {
+      "category": "tamil",
+      "priority": 116,
+      "days": 1,
+      "nameTa": "காணும் பொங்கல்",
+      "nameEn": "Kaanum Pongal",
+      "greetingTa": "இனிய காணும் பொங்கல் நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Kaanum Pongal!",
+      "wishTa": "உறவுகளுடன் கூடி மகிழும் இந்நாள் இனிமை நிறைந்ததாக அமையட்டும்!",
+      "wishEn": "A day for family and friends. May it be filled with sweetness!"
+    },
+    "tamil_new_year": {
+      "category": "tamil",
+      "priority": 120,
+      "days": 1,
+      "nameTa": "தமிழ் புத்தாண்டு",
+      "nameEn": "Tamil New Year",
+      "greetingTa": "இனிய தமிழ் புத்தாண்டு நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Tamil New Year!",
+      "wishTa": "இந்த புதிய ஆண்டு உங்கள் வாழ்வில் புதிய நம்பிக்கைகளையும் வெற்றிகளையும் கொண்டு வரட்டும்!",
+      "wishEn": "May this new year bring new hope and success to your life!"
+    },
+    "chithirai": {
+      "category": "tamil",
+      "priority": 105,
+      "days": 1,
+      "nameTa": "சித்திரைத் திருவிழா",
+      "nameEn": "Chithirai Festival",
+      "greetingTa": "இனிய சித்திரைத் திருவிழா நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Chithirai Festival!",
+      "wishTa": "மீனாட்சி அம்மன் அருளால் உங்கள் வாழ்வில் நலமும் வளமும் பெருகட்டும்!",
+      "wishEn": "May grace bring wellbeing and prosperity to your life!"
+    },
+    "aadi_perukku": {
+      "category": "tamil",
+      "priority": 105,
+      "days": 1,
+      "nameTa": "ஆடிப்பெருக்கு",
+      "nameEn": "Aadi Perukku",
+      "greetingTa": "இனிய ஆடிப்பெருக்கு நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Aadi Perukku!",
+      "wishTa": "நதி பெருகுவது போல் உங்கள் வாழ்வில் வளமும் மகிழ்ச்சியும் பெருகட்டும்!",
+      "wishEn": "Like the rising river, may prosperity and joy rise in your life!"
+    },
+    "deepavali": {
+      "category": "tamil",
+      "priority": 125,
+      "days": 1,
+      "nameTa": "தீபாவளி",
+      "nameEn": "Deepavali",
+      "greetingTa": "இனிய தீபாவளி நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Deepavali!",
+      "wishTa": "உங்கள் வாழ்க்கையில் ஒளியும் மகிழ்ச்சியும் என்றும் நிறைந்திருக்கட்டும்!",
+      "wishEn": "May light and happiness always fill your life!"
+    },
+    "karthigai_deepam": {
+      "category": "tamil",
+      "priority": 115,
+      "days": 1,
+      "nameTa": "கார்த்திகை தீபம்",
+      "nameEn": "Karthigai Deepam",
+      "greetingTa": "இனிய கார்த்திகை தீபத் திருநாள் வாழ்த்துகள்!",
+      "greetingEn": "Happy Karthigai Deepam!",
+      "wishTa": "தீப ஒளி உங்கள் வாழ்வின் இருளை நீக்கி நலம் தரட்டும்!",
+      "wishEn": "May the light of the lamps drive away darkness and bring wellbeing!"
+    },
+    "republic_day": {
+      "category": "indian",
+      "priority": 100,
+      "days": 1,
+      "nameTa": "குடியரசு தினம்",
+      "nameEn": "Republic Day",
+      "greetingTa": "இனிய குடியரசு தின வாழ்த்துகள்!",
+      "greetingEn": "Happy Republic Day!",
+      "wishTa": "நம் அரசியலமைப்பின் பெருமையைப் போற்றுவோம். ஜெய் ஹிந்த்!",
+      "wishEn": "Celebrating the pride of our Constitution. Jai Hind!"
+    },
+    "maha_shivaratri": {
+      "category": "indian",
+      "priority": 90,
+      "days": 1,
+      "nameTa": "மகா சிவராத்திரி",
+      "nameEn": "Maha Shivaratri",
+      "greetingTa": "இனிய மகா சிவராத்திரி வாழ்த்துகள்!",
+      "greetingEn": "Happy Maha Shivaratri!",
+      "wishTa": "சிவபெருமானின் அருள் உங்களுக்கு அமைதியும் வலிமையும் தரட்டும்!",
+      "wishEn": "May Lord Shiva bless you with peace and strength!"
+    },
+    "holi": {
+      "category": "indian",
+      "priority": 90,
+      "days": 1,
+      "nameTa": "ஹோலி",
+      "nameEn": "Holi",
+      "greetingTa": "இனிய ஹோலி வாழ்த்துகள்!",
+      "greetingEn": "Happy Holi!",
+      "wishTa": "வண்ணங்கள் போல உங்கள் வாழ்வு மகிழ்ச்சியால் நிறையட்டும்!",
+      "wishEn": "May your life be as colourful and joyful as the festival!"
+    },
+    "ugadi": {
+      "category": "indian",
+      "priority": 85,
+      "days": 1,
+      "nameTa": "உகாதி",
+      "nameEn": "Ugadi",
+      "greetingTa": "இனிய உகாதி நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Ugadi!",
+      "wishTa": "புத்தாண்டு உங்களுக்கு நலமும் வளமும் தரட்டும்!",
+      "wishEn": "May the new year bring you health and prosperity!"
+    },
+    "vishu": {
+      "category": "indian",
+      "priority": 85,
+      "days": 1,
+      "nameTa": "விஷு",
+      "nameEn": "Vishu",
+      "greetingTa": "இனிய விஷு நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Vishu!",
+      "wishTa": "விஷுக்கணி போல உங்கள் ஆண்டு மங்கலமாக அமையட்டும்!",
+      "wishEn": "May your year be as auspicious as the Vishukkani!"
+    },
+    "raksha_bandhan": {
+      "category": "indian",
+      "priority": 85,
+      "days": 1,
+      "nameTa": "ரக்ஷா பந்தன்",
+      "nameEn": "Raksha Bandhan",
+      "greetingTa": "இனிய ரக்ஷா பந்தன் வாழ்த்துகள்!",
+      "greetingEn": "Happy Raksha Bandhan!",
+      "wishTa": "சகோதர பாசம் என்றும் நிலைத்திருக்கட்டும்!",
+      "wishEn": "May the bond between brothers and sisters stay strong forever!"
+    },
+    "independence_day": {
+      "category": "indian",
+      "priority": 100,
+      "days": 1,
+      "nameTa": "சுதந்திர தினம்",
+      "nameEn": "Independence Day",
+      "greetingTa": "இனிய சுதந்திர தின வாழ்த்துகள்!",
+      "greetingEn": "Happy Independence Day!",
+      "wishTa": "சுதந்திரத்தின் பெருமையைப் போற்றுவோம். ஜெய் ஹிந்த்!",
+      "wishEn": "Celebrating the pride of freedom. Jai Hind!"
+    },
+    "janmashtami": {
+      "category": "indian",
+      "priority": 90,
+      "days": 1,
+      "nameTa": "கிருஷ்ண ஜெயந்தி",
+      "nameEn": "Krishna Janmashtami",
+      "greetingTa": "இனிய கிருஷ்ண ஜெயந்தி வாழ்த்துகள்!",
+      "greetingEn": "Happy Krishna Janmashtami!",
+      "wishTa": "கண்ணனின் அருள் உங்கள் இல்லத்தில் மகிழ்ச்சியை நிறைக்கட்டும்!",
+      "wishEn": "May Lord Krishna fill your home with happiness!"
+    },
+    "ganesh_chaturthi": {
+      "category": "indian",
+      "priority": 95,
+      "days": 1,
+      "nameTa": "விநாயகர் சதுர்த்தி",
+      "nameEn": "Ganesh Chaturthi",
+      "greetingTa": "இனிய விநாயகர் சதுர்த்தி வாழ்த்துகள்!",
+      "greetingEn": "Happy Ganesh Chaturthi!",
+      "wishTa": "விநாயகர் அருளால் தடைகள் நீங்கி வெற்றி கிடைக்கட்டும்!",
+      "wishEn": "May Lord Ganesha remove every obstacle and bring you success!"
+    },
+    "onam": {
+      "category": "indian",
+      "priority": 90,
+      "days": 1,
+      "nameTa": "ஓணம்",
+      "nameEn": "Onam",
+      "greetingTa": "இனிய ஓணம் நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Onam!",
+      "wishTa": "செழிப்பும் ஒற்றுமையும் உங்கள் வாழ்வில் மலரட்டும்!",
+      "wishEn": "May prosperity and togetherness bloom in your life!"
+    },
+    "navratri": {
+      "category": "indian",
+      "priority": 88,
+      "days": 9,
+      "nameTa": "நவராத்திரி",
+      "nameEn": "Navratri",
+      "greetingTa": "இனிய நவராத்திரி வாழ்த்துகள்!",
+      "greetingEn": "Happy Navratri!",
+      "wishTa": "அன்னையின் அருளால் அறிவும் செல்வமும் வீரமும் பெருகட்டும்!",
+      "wishEn": "May the Goddess bless you with wisdom, wealth and courage!"
+    },
+    "gandhi_jayanti": {
+      "category": "indian",
+      "priority": 95,
+      "days": 1,
+      "nameTa": "காந்தி ஜெயந்தி",
+      "nameEn": "Gandhi Jayanti",
+      "greetingTa": "காந்தி ஜெயந்தி வாழ்த்துகள்!",
+      "greetingEn": "Gandhi Jayanti",
+      "wishTa": "அகிம்சையும் உண்மையும் நம் வழிகாட்டியாக இருக்கட்டும்!",
+      "wishEn": "May truth and non-violence guide our way."
+    },
+    "dussehra": {
+      "category": "indian",
+      "priority": 95,
+      "days": 1,
+      "nameTa": "விஜயதசமி",
+      "nameEn": "Vijayadashami",
+      "greetingTa": "இனிய விஜயதசமி வாழ்த்துகள்!",
+      "greetingEn": "Happy Vijayadashami!",
+      "wishTa": "நன்மை என்றும் வெல்லட்டும்; புதிய தொடக்கங்கள் வெற்றி பெறட்டும்!",
+      "wishEn": "May good always win, and every new beginning succeed!"
+    },
+    "diwali": {
+      "category": "indian",
+      "priority": 110,
+      "days": 1,
+      "nameTa": "தீபாவளி",
+      "nameEn": "Diwali",
+      "greetingTa": "இனிய தீபாவளி திருநாள் வாழ்த்துகள்!",
+      "greetingEn": "Happy Diwali!",
+      "wishTa": "செல்வமும் நலமும் ஒளியும் உங்கள் இல்லத்தில் நிறையட்டும்!",
+      "wishEn": "May wealth, wellbeing and light fill your home!"
+    },
+    "ramadan": {
+      "category": "islamic",
+      "priority": 80,
+      "days": 3,
+      "nameTa": "ரமலான்",
+      "nameEn": "Ramadan",
+      "greetingTa": "இனிய ரமலான் நல்வாழ்த்துகள்!",
+      "greetingEn": "Ramadan Mubarak!",
+      "wishTa": "அன்பு, அமைதி, மகிழ்ச்சி உங்கள் வாழ்வில் நிறைந்திருக்கட்டும்!",
+      "wishEn": "May love, peace and happiness fill your life this holy month!"
+    },
+    "eid_al_fitr": {
+      "category": "islamic",
+      "priority": 110,
+      "days": 2,
+      "nameTa": "ஈத் பெருநாள்",
+      "nameEn": "Eid al-Fitr",
+      "greetingTa": "இனிய ஈத் பெருநாள் நல்வாழ்த்துகள்!",
+      "greetingEn": "Eid Mubarak!",
+      "wishTa": "உங்கள் குடும்பத்தில் மகிழ்ச்சியும் அமைதியும் நிலவட்டும்!",
+      "wishEn": "May happiness and peace stay with you and your family!"
+    },
+    "eid_al_adha": {
+      "category": "islamic",
+      "priority": 108,
+      "days": 1,
+      "nameTa": "பக்ரீத்",
+      "nameEn": "Eid al-Adha",
+      "greetingTa": "இனிய பக்ரீத் பெருநாள் நல்வாழ்த்துகள்!",
+      "greetingEn": "Eid al-Adha Mubarak!",
+      "wishTa": "தியாகமும் அன்பும் உங்கள் வாழ்வில் நிறையட்டும்!",
+      "wishEn": "May the spirit of sacrifice and love fill your life!"
+    },
+    "muharram": {
+      "category": "islamic",
+      "priority": 85,
+      "days": 1,
+      "nameTa": "இஸ்லாமியப் புத்தாண்டு",
+      "nameEn": "Islamic New Year",
+      "greetingTa": "இஸ்லாமியப் புத்தாண்டு வாழ்த்துகள்!",
+      "greetingEn": "Islamic New Year",
+      "wishTa": "புதிய ஆண்டு அமைதியும் நலமும் தரட்டும்!",
+      "wishEn": "May the new year bring peace and wellbeing."
+    },
+    "milad_un_nabi": {
+      "category": "islamic",
+      "priority": 85,
+      "days": 1,
+      "nameTa": "மீலாது நபி",
+      "nameEn": "Milad un-Nabi",
+      "greetingTa": "மீலாது நபி வாழ்த்துகள்!",
+      "greetingEn": "Milad un-Nabi Mubarak!",
+      "wishTa": "அன்பும் கருணையும் அமைதியும் எங்கும் பரவட்டும்!",
+      "wishEn": "May love, compassion and peace spread everywhere!"
+    },
+    "good_friday": {
+      "category": "christian",
+      "priority": 95,
+      "days": 1,
+      "nameTa": "புனித வெள்ளி",
+      "nameEn": "Good Friday",
+      "greetingTa": "புனித வெள்ளி",
+      "greetingEn": "Good Friday",
+      "wishTa": "தியாகத்தையும் அன்பையும் நினைவுகூர்வோம்.",
+      "wishEn": "A day to remember sacrifice and love."
+    },
+    "easter": {
+      "category": "christian",
+      "priority": 95,
+      "days": 1,
+      "nameTa": "ஈஸ்டர்",
+      "nameEn": "Easter",
+      "greetingTa": "இனிய ஈஸ்டர் நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy Easter!",
+      "wishTa": "புதிய நம்பிக்கையும் மகிழ்ச்சியும் உங்கள் வாழ்வில் மலரட்டும்!",
+      "wishEn": "May new hope and joy bloom in your life!"
+    },
+    "christmas": {
+      "category": "christian",
+      "priority": 110,
+      "days": 1,
+      "nameTa": "கிறிஸ்துமஸ்",
+      "nameEn": "Christmas",
+      "greetingTa": "இனிய கிறிஸ்துமஸ் நல்வாழ்த்துகள்!",
+      "greetingEn": "Merry Christmas!",
+      "wishTa": "அன்பும் அமைதியும் மகிழ்ச்சியும் உங்கள் வாழ்வில் நிறைந்திருக்கட்டும்!",
+      "wishEn": "Wishing you and your family peace, happiness and joy!"
+    },
+    "new_years_eve": {
+      "category": "christian",
+      "priority": 90,
+      "days": 1,
+      "nameTa": "புத்தாண்டு வரவேற்பு",
+      "nameEn": "New Year's Eve",
+      "greetingTa": "புத்தாண்டை வரவேற்போம்!",
+      "greetingEn": "Happy New Year's Eve!",
+      "wishTa": "{year}-க்கு நன்றி கூறி, {next}-ஐ மகிழ்வுடன் வரவேற்போம்!",
+      "wishEn": "Thank you, {year}. Here comes {next}!"
+    },
+    "new_year": {
+      "category": "international",
+      "priority": 115,
+      "days": 1,
+      "nameTa": "புத்தாண்டு",
+      "nameEn": "New Year",
+      "greetingTa": "இனிய புத்தாண்டு {year} நல்வாழ்த்துகள்!",
+      "greetingEn": "Happy New Year {year}!",
+      "wishTa": "புதிய ஆண்டில் புதிய வாய்ப்புகளும் வெற்றிகளும் உங்களைத் தேடி வரட்டும்!",
+      "wishEn": "Wishing you a wonderful year filled with happiness and success!"
+    },
+    "valentines_day": {
+      "category": "international",
+      "priority": 60,
+      "days": 1,
+      "nameTa": "காதலர் தினம்",
+      "nameEn": "Valentine's Day",
+      "greetingTa": "இனிய காதலர் தின வாழ்த்துகள்!",
+      "greetingEn": "Happy Valentine's Day!",
+      "wishTa": "அன்பு என்றும் உங்கள் வாழ்வை அழகாக்கட்டும்!",
+      "wishEn": "May love always make your life beautiful!"
+    },
+    "womens_day": {
+      "category": "international",
+      "priority": 60,
+      "days": 1,
+      "nameTa": "மகளிர் தினம்",
+      "nameEn": "International Women's Day",
+      "greetingTa": "இனிய மகளிர் தின வாழ்த்துகள்!",
+      "greetingEn": "Happy Women's Day!",
+      "wishTa": "பெண்களின் வலிமையையும் சாதனைகளையும் போற்றுவோம்!",
+      "wishEn": "Celebrating the strength and achievements of women!"
+    }
+  },
+  "dates": {
+    "2027": {
+      "new_year": [
+        "2027-01-01"
+      ],
+      "pongal": [
+        "2027-01-15"
+      ],
+      "mattu_pongal": [
+        "2027-01-16"
+      ],
+      "kaanum_pongal": [
+        "2027-01-17"
+      ],
+      "republic_day": [
+        "2027-01-26"
+      ],
+      "ramadan": [
+        "2027-02-08"
+      ],
+      "valentines_day": [
+        "2027-02-14"
+      ],
+      "maha_shivaratri": [
+        "2027-03-06"
+      ],
+      "womens_day": [
+        "2027-03-08"
+      ],
+      "eid_al_fitr": [
+        "2027-03-10"
+      ],
+      "holi": [
+        "2027-03-22"
+      ],
+      "good_friday": [
+        "2027-03-26"
+      ],
+      "easter": [
+        "2027-03-28"
+      ],
+      "ugadi": [
+        "2027-04-07"
+      ],
+      "tamil_new_year": [
+        "2027-04-14"
+      ],
+      "vishu": [
+        "2027-04-15"
+      ],
+      "chithirai": [
+        "2027-04-20"
+      ],
+      "eid_al_adha": [
+        "2027-05-17"
+      ],
+      "muharram": [
+        "2027-06-06"
+      ],
+      "aadi_perukku": [
+        "2027-08-03"
+      ],
+      "independence_day": [
+        "2027-08-15"
+      ],
+      "milad_un_nabi": [
+        "2027-08-15"
+      ],
+      "raksha_bandhan": [
+        "2027-08-17"
+      ],
+      "janmashtami": [
+        "2027-08-25"
+      ],
+      "ganesh_chaturthi": [
+        "2027-09-04"
+      ],
+      "onam": [
+        "2027-09-12"
+      ],
+      "navratri": [
+        "2027-09-30"
+      ],
+      "gandhi_jayanti": [
+        "2027-10-02"
+      ],
+      "dussehra": [
+        "2027-10-09"
+      ],
+      "deepavali": [
+        "2027-10-28"
+      ],
+      "diwali": [
+        "2027-10-29"
+      ],
+      "karthigai_deepam": [
+        "2027-12-12"
+      ],
+      "christmas": [
+        "2027-12-25"
+      ],
+      "new_years_eve": [
+        "2027-12-31"
+      ]
+    },
+    "2028": {
+      "new_year": [
+        "2028-01-01"
+      ],
+      "pongal": [
+        "2028-01-15"
+      ],
+      "mattu_pongal": [
+        "2028-01-16"
+      ],
+      "kaanum_pongal": [
+        "2028-01-17"
+      ],
+      "republic_day": [
+        "2028-01-26"
+      ],
+      "ramadan": [
+        "2028-01-28"
+      ],
+      "valentines_day": [
+        "2028-02-14"
+      ],
+      "eid_al_fitr": [
+        "2028-02-27"
+      ],
+      "womens_day": [
+        "2028-03-08"
+      ],
+      "tamil_new_year": [
+        "2028-04-14"
+      ],
+      "vishu": [
+        "2028-04-14"
+      ],
+      "good_friday": [
+        "2028-04-14"
+      ],
+      "easter": [
+        "2028-04-16"
+      ],
+      "eid_al_adha": [
+        "2028-05-05"
+      ],
+      "muharram": [
+        "2028-05-25"
+      ],
+      "aadi_perukku": [
+        "2028-08-03"
+      ],
+      "milad_un_nabi": [
+        "2028-08-03"
+      ],
+      "independence_day": [
+        "2028-08-15"
+      ],
+      "gandhi_jayanti": [
+        "2028-10-02"
+      ],
+      "christmas": [
+        "2028-12-25"
+      ],
+      "new_years_eve": [
+        "2028-12-31"
+      ]
+    },
+    "2029": {
+      "new_year": [
+        "2029-01-01"
+      ],
+      "pongal": [
+        "2029-01-14"
+      ],
+      "mattu_pongal": [
+        "2029-01-15"
+      ],
+      "kaanum_pongal": [
+        "2029-01-16"
+      ],
+      "ramadan": [
+        "2029-01-16"
+      ],
+      "republic_day": [
+        "2029-01-26"
+      ],
+      "valentines_day": [
+        "2029-02-14"
+      ],
+      "eid_al_fitr": [
+        "2029-02-15"
+      ],
+      "womens_day": [
+        "2029-03-08"
+      ],
+      "good_friday": [
+        "2029-03-30"
+      ],
+      "easter": [
+        "2029-04-01"
+      ],
+      "tamil_new_year": [
+        "2029-04-14"
+      ],
+      "vishu": [
+        "2029-04-14"
+      ],
+      "eid_al_adha": [
+        "2029-04-24"
+      ],
+      "muharram": [
+        "2029-05-15"
+      ],
+      "milad_un_nabi": [
+        "2029-07-24"
+      ],
+      "aadi_perukku": [
+        "2029-08-03"
+      ],
+      "independence_day": [
+        "2029-08-15"
+      ],
+      "gandhi_jayanti": [
+        "2029-10-02"
+      ],
+      "christmas": [
+        "2029-12-25"
+      ],
+      "new_years_eve": [
+        "2029-12-31"
+      ]
+    },
+    "2030": {
+      "new_year": [
+        "2030-01-01"
+      ],
+      "ramadan": [
+        "2030-01-06",
+        "2030-12-26"
+      ],
+      "pongal": [
+        "2030-01-14"
+      ],
+      "mattu_pongal": [
+        "2030-01-15"
+      ],
+      "kaanum_pongal": [
+        "2030-01-16"
+      ],
+      "republic_day": [
+        "2030-01-26"
+      ],
+      "eid_al_fitr": [
+        "2030-02-05"
+      ],
+      "valentines_day": [
+        "2030-02-14"
+      ],
+      "womens_day": [
+        "2030-03-08"
+      ],
+      "tamil_new_year": [
+        "2030-04-14"
+      ],
+      "vishu": [
+        "2030-04-14"
+      ],
+      "eid_al_adha": [
+        "2030-04-14"
+      ],
+      "good_friday": [
+        "2030-04-19"
+      ],
+      "easter": [
+        "2030-04-21"
+      ],
+      "muharram": [
+        "2030-05-04"
+      ],
+      "milad_un_nabi": [
+        "2030-07-13"
+      ],
+      "aadi_perukku": [
+        "2030-08-03"
+      ],
+      "independence_day": [
+        "2030-08-15"
+      ],
+      "gandhi_jayanti": [
+        "2030-10-02"
+      ],
+      "christmas": [
+        "2030-12-25"
+      ],
+      "new_years_eve": [
+        "2030-12-31"
+      ]
+    },
+    "2031": {
+      "new_year": [
+        "2031-01-01"
+      ],
+      "pongal": [
+        "2031-01-14"
+      ],
+      "mattu_pongal": [
+        "2031-01-15"
+      ],
+      "kaanum_pongal": [
+        "2031-01-16"
+      ],
+      "eid_al_fitr": [
+        "2031-01-25"
+      ],
+      "republic_day": [
+        "2031-01-26"
+      ],
+      "valentines_day": [
+        "2031-02-14"
+      ],
+      "womens_day": [
+        "2031-03-08"
+      ],
+      "eid_al_adha": [
+        "2031-04-03"
+      ],
+      "good_friday": [
+        "2031-04-11"
+      ],
+      "easter": [
+        "2031-04-13"
+      ],
+      "tamil_new_year": [
+        "2031-04-14"
+      ],
+      "vishu": [
+        "2031-04-14"
+      ],
+      "muharram": [
+        "2031-04-23"
+      ],
+      "milad_un_nabi": [
+        "2031-07-02"
+      ],
+      "aadi_perukku": [
+        "2031-08-03"
+      ],
+      "independence_day": [
+        "2031-08-15"
+      ],
+      "gandhi_jayanti": [
+        "2031-10-02"
+      ],
+      "ramadan": [
+        "2031-12-15"
+      ],
+      "christmas": [
+        "2031-12-25"
+      ],
+      "new_years_eve": [
+        "2031-12-31"
+      ]
+    },
+    "2032": {
+      "new_year": [
+        "2032-01-01"
+      ],
+      "pongal": [
+        "2032-01-14"
+      ],
+      "eid_al_fitr": [
+        "2032-01-14"
+      ],
+      "mattu_pongal": [
+        "2032-01-15"
+      ],
+      "kaanum_pongal": [
+        "2032-01-16"
+      ],
+      "republic_day": [
+        "2032-01-26"
+      ],
+      "valentines_day": [
+        "2032-02-14"
+      ],
+      "womens_day": [
+        "2032-03-08"
+      ],
+      "eid_al_adha": [
+        "2032-03-22"
+      ],
+      "good_friday": [
+        "2032-03-26"
+      ],
+      "easter": [
+        "2032-03-28"
+      ],
+      "muharram": [
+        "2032-04-12"
+      ],
+      "tamil_new_year": [
+        "2032-04-14"
+      ],
+      "vishu": [
+        "2032-04-14"
+      ],
+      "milad_un_nabi": [
+        "2032-06-21"
+      ],
+      "aadi_perukku": [
+        "2032-08-03"
+      ],
+      "independence_day": [
+        "2032-08-15"
+      ],
+      "gandhi_jayanti": [
+        "2032-10-02"
+      ],
+      "ramadan": [
+        "2032-12-04"
+      ],
+      "christmas": [
+        "2032-12-25"
+      ],
+      "new_years_eve": [
+        "2032-12-31"
+      ]
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,6 +17,8 @@ import '../../sync/domain/sync_progress.dart';
 import '../../transactions/domain/transaction_enums.dart';
 import '../../transactions/presentation/widgets/transaction_tile.dart';
 import '../../budget/presentation/budget_card.dart';
+import '../../festival/data/festival_providers.dart';
+import '../../festival/presentation/festival_header.dart';
 import '../../savings/presentation/savings_indicator.dart';
 import '../../cards/presentation/credit_cards_section.dart';
 import '../../notifications/presentation/notification_bell.dart';
@@ -59,6 +62,7 @@ class DashboardScreen extends ConsumerWidget {
         },
         child: CustomScrollView(
           slivers: [
+            // On a festival day the header carries the festival banner too.
             const _Header(),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
@@ -265,10 +269,33 @@ class _Header extends ConsumerWidget {
     final profile = ref.watch(profileProvider).value;
     final workspace = ref.watch(activeWorkspaceProvider).value;
     final workspaces = ref.watch(myWorkspacesProvider).value ?? const [];
+    // Festival day: the artwork becomes the background of this whole top
+    // section (status bar, logo row and greeting) as one banner. Normal day:
+    // `festival` is null and everything below is exactly the usual header.
+    final festivals = ref.watch(activeFestivalsProvider);
+    final festival = festivals.firstOrNull;
+    final on = festival?.palette.onBackground;
     return SliverAppBar(
       // Scrolls away with the page (a floating transparent bar would overlap content).
       toolbarHeight: 72,
       titleSpacing: 20,
+      expandedHeight: festival == null ? null : 72 + FestivalBanner.greetingHeight,
+      // Transparent bar: the banner draws (and rounds) its own background.
+      backgroundColor: festival == null ? null : Colors.transparent,
+      surfaceTintColor: festival == null ? null : Colors.transparent,
+      scrolledUnderElevation: festival == null ? null : 0,
+      systemOverlayStyle: festival == null ? null : (festival.palette.lightBackground ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light),
+      flexibleSpace: festival == null
+          ? null
+          : FlexibleSpaceBar(
+              collapseMode: CollapseMode.pin,
+              background: FestivalBanner(
+                festival: festival,
+                also: festivals.skip(1).take(2).toList(),
+                language: ref.watch(festivalSettingsProvider).language,
+                topInset: MediaQuery.paddingOf(context).top + 72,
+              ),
+            ),
       title: Row(children: [
         const AppLogo(size: 42),
         const SizedBox(width: 12),
@@ -277,16 +304,16 @@ class _Header extends ConsumerWidget {
             Text('${_greeting()}${profile?.firstName.isNotEmpty == true ? ', ${profile!.firstName}' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.text.bodySmall?.copyWith(color: context.secondaryText, fontWeight: FontWeight.w500)),
+                style: context.text.bodySmall?.copyWith(color: on?.withValues(alpha: 0.82) ?? context.secondaryText, fontWeight: FontWeight.w500)),
             const SizedBox(height: 1),
             GestureDetector(
               onTap: workspaces.length > 1 ? () => _pickWorkspace(context, ref) : null,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(
                   child: Text(workspace?.name ?? 'Smart Spend',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.2,fontSize: 13)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleSmall?.copyWith(color: on, fontWeight: FontWeight.w600, height: 1.2,fontSize: 13)),
                 ),
-                if (workspaces.length > 1) Icon(Icons.unfold_more_rounded, size: 18, color: context.secondaryText),
+                if (workspaces.length > 1) Icon(Icons.unfold_more_rounded, size: 18, color: on?.withValues(alpha: 0.82) ?? context.secondaryText),
               ]),
             ),
           ]),

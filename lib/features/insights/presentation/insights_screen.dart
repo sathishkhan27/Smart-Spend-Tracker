@@ -9,10 +9,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_clock.dart';
 import '../../../core/utils/date_range.dart';
+import '../../../core/utils/downloads.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/category_icon.dart';
 import '../../../core/widgets/common.dart';
 import '../../dashboard/domain/period_aggregate.dart';
+import '../data/export_service.dart';
+import 'export_sheet.dart';
 import '../../dashboard/presentation/dashboard_providers.dart';
 import '../../dashboard/presentation/widgets/charts.dart';
 import '../../dashboard/presentation/widgets/period_selector.dart';
@@ -37,21 +40,70 @@ class InsightsScreen extends ConsumerStatefulWidget {
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   bool _exporting = false;
 
-  Future<void> _export({required bool pdf}) async {
+  /// Export icon: choose the format, then Share or Download.
+  Future<void> _openExport() async {
+    final choice = await showExportSheet(context, period: ref.read(_periodProvider).label);
+    if (choice == null || !mounted) return;
+    await _export(pdf: choice.pdf, download: choice.download);
+  }
+
+  Future<void> _export({required bool pdf, bool download = false}) async {
     final period = ref.read(_periodProvider);
     final agg = ref.read(periodAggregateProvider(period)).value;
     final wid = ref.read(activeWorkspaceIdProvider);
     if (agg == null || wid == null) return;
+    final svc = ref.read(exportServiceProvider);
+    final notify = ref.read(notificationServiceProvider);
+    final name = ExportService.fileName(period, pdf: pdf), mime = ExportService.mimeType(pdf: pdf);
+    // Download: progress in the notification bar (if notifications are allowed).
+    final bar = download && Downloads.supported && await notify.ensurePermission();
+    Future<void> progress(int p) async {
+      if (bar) await notify.showDownloadProgress(name, p);
+    }
+
+    if (!mounted) return;
     setState(() => _exporting = true);
     try {
+      await progress(5);
       final txs = await ref.read(transactionRepositoryProvider).getRange(wid, period.start, period.end);
-      final svc = ref.read(exportServiceProvider);
+      await progress(35);
       final file = pdf
           ? await svc.buildPdf(
               workspaceName: ref.read(activeWorkspaceProvider).value?.name ?? 'Workspace', period: period, agg: agg, transactions: txs)
           : await svc.buildExcel(period: period, agg: agg, transactions: txs);
-      await svc.share(file, subject: 'Smart Spend report – ${period.label}');
+      if (!download) {
+        // Share: unchanged — the system share sheet.
+        await svc.share(file, subject: 'Smart Spend report – ${period.label}');
+        return;
+      }
+      await progress(80);
+      final uri = await Downloads.save(file, name: name, mime: mime);
+      if (uri == null) {
+        // This phone can't save to Downloads directly: hand over to sharing,
+        // where "Save to files" is offered.
+        if (bar) await notify.clearDownload(name);
+        if (mounted) showSnack(context, 'Could not save to Downloads on this phone. Choose where to save it.');
+        await svc.share(file, subject: 'Smart Spend report – ${period.label}');
+        return;
+      }
+      await progress(100);
+      if (bar) await notify.showDownloadDone(name, uri: uri, mime: mime);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text('Saved to Downloads/SmartSpend · $name'),
+            action: SnackBarAction(
+              label: 'Open',
+              onPressed: () async {
+                final ok = await Downloads.open(uri, mime);
+                if (!ok && mounted) showSnack(context, 'No app found to open this file.', error: true);
+              },
+            ),
+          ));
+      }
     } catch (e) {
+      if (bar) await notify.clearDownload(name);
       if (mounted) showSnack(context, ErrorHandler.map(e).message, error: true);
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -69,17 +121,12 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       appBar: AppBar(
         title: const Text('Insights & Reports'),
         actions: [
-          PopupMenuButton<bool>(
-            enabled: !_exporting,
+          IconButton(
+            onPressed: _exporting ? null : _openExport,
             icon: _exporting
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.ios_share_rounded),
             tooltip: 'Export',
-            onSelected: (pdf) => _export(pdf: pdf),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: true, child: ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Export PDF'))),
-              PopupMenuItem(value: false, child: ListTile(leading: Icon(Icons.grid_on_rounded), title: Text('Export Excel'))),
-            ],
           ),
         ],
       ),
