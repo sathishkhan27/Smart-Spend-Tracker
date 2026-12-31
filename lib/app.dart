@@ -17,6 +17,7 @@ import 'core/utils/app_clock.dart';
 import 'core/widgets/common.dart';
 import 'features/notifications/data/sync_announcer.dart';
 import 'features/onboarding/presentation/permission_intro.dart';
+import 'features/festival/presentation/festival_splash.dart';
 import 'features/notifications/presentation/foreground_alert_host.dart';
 import 'features/security/presentation/app_lock_gate.dart';
 import 'features/sync/data/background_sync.dart';
@@ -44,7 +45,8 @@ class SmartSpendApp extends ConsumerWidget {
         return MediaQuery(
           data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.1)),
           // App lock (fingerprint / screen lock) covers everything when on.
-          child: AppLockGate(child: ConnectivityBanner(child: ForegroundAlertHost(child: SessionEffects(child: child ?? const SizedBox())))),
+          // Festival greeting over the app on a festival day (nothing otherwise).
+          child: FestivalSplashGate(child: AppLockGate(child: ConnectivityBanner(child: ForegroundAlertHost(child: SessionEffects(child: child ?? const SizedBox()))))),
         );
       },
     );

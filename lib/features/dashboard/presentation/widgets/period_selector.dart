@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/app_clock.dart';
 import '../../../../core/utils/date_range.dart';
+import '../../../festival/presentation/tamil_range_picker.dart';
 
 /// Monthly / Yearly / Custom period control with prev/next stepping.
 class PeriodSelector extends StatelessWidget {
@@ -78,27 +79,79 @@ class PeriodSelector extends StatelessWidget {
       context: context,
       // Open above the floating bottom nav bar, not inside the tab under it.
       useRootNavigator: true,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (var y = now.year; y >= now.year - 5; y--)
-            ListTile(
-              title: Text('$y'),
-              trailing: period.start.year == y ? const Icon(Icons.check_rounded, color: AppColors.blue) : null,
-              onTap: () => Navigator.pop(ctx, y),
-            ),
-        ]),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final dark = ctx.isDark;
+        final selectedYear = period.start.year;
+        return Container(
+          decoration: BoxDecoration(
+            color: dark ? AppColors.darkCard : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Header.
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(22, 12, 12, 18),
+                decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(14)),
+                      child: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Select year', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.2)),
+                        Text('See the whole year at a glance', style: TextStyle(color: AppColors.mint, fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.4)),
+                      ]),
+                    ),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded, color: Colors.white70), tooltip: 'Close'),
+                  ]),
+                ]),
+              ),
+              // Years, newest first.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                child: GridView.count(
+                  padding: EdgeInsets.zero,
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  childAspectRatio: 1.45,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  children: [
+                    for (var y = now.year; y >= now.year - 5; y--)
+                      _YearTile(year: y, selected: y == selectedYear, current: y == now.year, onTap: () => Navigator.pop(ctx, y)),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        );
+      },
     );
     if (picked != null) onChanged(DateRangePeriod.year(picked));
   }
 
   Future<void> _pickCustom(BuildContext context) async {
     final now = AppClock.now();
-    final r = await showDateRangePicker(
-      context: context,
+    // Custom calendar: Tamil dates on every day, festival days marked.
+    final r = await showTamilRangePicker(
+      context,
       firstDate: DateTime(now.year - 5),
       lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: DateTimeRange(start: period.start, end: period.lastDay.isAfter(now) ? now : period.lastDay),
+      initialRange: DateTimeRange(start: period.start, end: period.lastDay.isAfter(now) ? DateTime(now.year, now.month, now.day) : period.lastDay),
     );
     if (r != null) onChanged(DateRangePeriod.custom(r.start, r.end));
   }
@@ -299,6 +352,52 @@ class _ArrowButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: SizedBox(width: size, height: size, child: Icon(icon, size: 22, color: fg)),
+        ),
+      ),
+    );
+  }
+}
+
+/// One year in the year sheet: a gradient card when selected, with a tick;
+/// the current year carries a small "This year" tag.
+class _YearTile extends StatelessWidget {
+  const _YearTile({required this.year, required this.selected, required this.current, required this.onTap});
+  final int year;
+  final bool selected;
+  final bool current;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isDark;
+    final ink = selected ? Colors.white : (dark ? Colors.white : AppColors.navy);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? null : (dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF6F8FD)),
+              gradient: selected ? const LinearGradient(colors: [AppColors.navy, AppColors.blue], begin: Alignment.bottomLeft, end: Alignment.topRight) : null,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: selected ? Colors.transparent : (dark ? Colors.white12 : const Color(0xFFE6EBF5))),
+              boxShadow: selected ? [BoxShadow(color: AppColors.blue.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 5))] : null,
+            ),
+            child: Stack(children: [
+              Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('$year', style: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.2)),
+                  if (current)
+                    Text('This year', style: TextStyle(color: selected ? AppColors.mint : AppColors.blue, fontSize: 10.5, fontWeight: FontWeight.w700, height: 1.4)),
+                ]),
+              ),
+              if (selected) const Positioned(top: 7, right: 7, child: Icon(Icons.check_circle_rounded, color: Colors.white, size: 16)),
+            ]),
+          ),
         ),
       ),
     );

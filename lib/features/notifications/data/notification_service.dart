@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../core/errors/failures.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/app_clock.dart';
+import '../../../core/utils/downloads.dart';
 import '../../../core/utils/formatters.dart';
 import '../../transactions/domain/transaction.dart';
 import '../domain/notification_kind.dart';
@@ -61,7 +62,10 @@ class NotificationService {
           android: AndroidInitializationSettings('@drawable/ic_notification'),
           iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
         ),
-        onDidReceiveNotificationResponse: (r) => _emit(r.payload),
+        // A finished download opens its file; everything else is a route.
+        onDidReceiveNotificationResponse: (r) {
+          if (!Downloads.handleTap(r.payload)) _emit(r.payload);
+        },
       );
       await _createChannels();
 
@@ -70,7 +74,10 @@ class NotificationService {
         return;
       }
       final launch = await _local.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp ?? false) _pendingRoute = _clean(launch?.notificationResponse?.payload);
+      if (launch?.didNotificationLaunchApp ?? false) {
+        final payload = launch?.notificationResponse?.payload;
+        if (!Downloads.handleTap(payload)) _pendingRoute = _clean(payload);
+      }
 
       // ---- Foreground (app open) ----
       // iOS shows the push itself (banner + ding) when asked to; Android never
@@ -122,6 +129,74 @@ class NotificationService {
   void _emit(String? route) {
     final r = _clean(route);
     if (r != null) _taps.add(r);
+  }
+
+  // ---- Downloads (report export)
+
+  static int _downloadId(String name) => 810000 + name.hashCode.abs() % 9000;
+
+  NotificationDetails _downloadDetails({int? progress, bool indeterminate = false}) => NotificationDetails(
+        android: AndroidNotificationDetails(
+          NotificationChannel.downloads.id,
+          NotificationChannel.downloads.label,
+          channelDescription: NotificationChannel.downloads.description,
+          importance: Importance.low,
+          priority: Priority.low,
+          playSound: false,
+          enableVibration: false,
+          onlyAlertOnce: true,
+          showProgress: progress != null,
+          maxProgress: 100,
+          progress: progress ?? 0,
+          indeterminate: indeterminate,
+          ongoing: progress != null,
+          autoCancel: progress == null,
+          category: progress != null ? AndroidNotificationCategory.progress : null,
+          color: const Color(0xFF3478F6),
+        ),
+        iOS: const DarwinNotificationDetails(presentSound: false),
+      );
+
+  /// Notification-bar progress for a file being downloaded ([percent] 0–100).
+  Future<void> showDownloadProgress(String name, int percent) async {
+    try {
+      await init();
+      await _local.show(
+        id: _downloadId(name),
+        title: 'Downloading $name',
+        body: '$percent%',
+        notificationDetails: _downloadDetails(progress: percent.clamp(0, 100)),
+      );
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'notifications.download');
+    }
+  }
+
+  /// Replaces the progress bar with "Download complete"; tapping it opens
+  /// the file ([uri], [mime]).
+  Future<void> showDownloadDone(String name, {required String uri, required String mime, String where = 'Downloads/SmartSpend'}) async {
+    try {
+      await init();
+      await _local.show(
+        id: _downloadId(name),
+        title: 'Download complete',
+        body: '$name · saved to $where. Tap to open.',
+        notificationDetails: _downloadDetails(),
+        payload: Downloads.payload(uri, mime),
+      );
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'notifications.download');
+    }
+  }
+
+  /// Removes the progress bar of a download that failed or was handed to the
+  /// share sheet instead.
+  Future<void> clearDownload(String name) async {
+    try {
+      await _local.cancel(id: _downloadId(name));
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'notifications.download');
+    }
   }
 
   Future<bool> requestPermission() async {
@@ -199,6 +274,65 @@ class NotificationService {
     try {
       await _local.cancelAll();
     } catch (_) {}
+  }
+
+  // ------------------------------------------------------- festival wishes
+
+  /// Android shows a push under (tag, id 0); the local fallback uses the
+  /// same pair, so whichever arrives second replaces the first.
+  static const festivalWishId = 0;
+  static const festivalTopics = ['festival_wishes_ta', 'festival_wishes_en', 'festival_wishes_both'];
+
+  /// Subscribes this phone to festival wishes in [language] ('ta', 'en' or
+  /// 'both'); null unsubscribes from all (wishes turned off).
+  Future<void> syncFestivalTopic(String? language) async {
+    try {
+      final m = _messaging ?? FirebaseMessaging.instance;
+      final want = language == null ? null : 'festival_wishes_$language';
+      for (final t in festivalTopics) {
+        t == want ? await m.subscribeToTopic(t) : await m.unsubscribeFromTopic(t);
+      }
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'notifications.festivalTopic');
+    }
+  }
+
+  /// Schedules (or with null, cancels) the next festival wish on this phone,
+  /// as a fallback for the server push. [at] is India wall-clock time.
+  Future<void> scheduleFestivalWish(({DateTime at, String title, String body, String tag})? wish) async {
+    try {
+      await _local.cancel(id: festivalWishId);
+      // iOS can't replace a push with a local notification: push only there.
+      if (wish == null || defaultTargetPlatform != TargetPlatform.android) return;
+      final india = tz.getLocation('Asia/Kolkata');
+      final when = tz.TZDateTime(india, wish.at.year, wish.at.month, wish.at.day, wish.at.hour, wish.at.minute);
+      if (!when.isAfter(tz.TZDateTime.now(india))) return;
+      const kind = NotificationKind.festival;
+      final channel = kind.channel;
+      await _local.zonedSchedule(
+        id: festivalWishId,
+        title: wish.title,
+        body: wish.body,
+        scheduledDate: when,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: Routes.home,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            channel.id,
+            channel.label,
+            channelDescription: channel.description,
+            color: kind.color,
+            largeIcon: const DrawableResourceAndroidBitmap('splash_logo'),
+            subText: kind.label,
+            tag: wish.tag,
+            onlyAlertOnce: true,
+            styleInformation: BigTextStyleInformation(wish.body, contentTitle: wish.title),
+          ),
+        ),
+      );
+    } catch (e, s) {
+      ErrorHandler.log(e, s, 'notifications.festivalWish');
+    }
   }
 
   /// Fixed ids for today's remaining money tips and tomorrow morning's.
@@ -335,6 +469,9 @@ class NotificationService {
     if (title == null || title.isEmpty) return Future.value();
     final tag = m.data['tag'] as String?;
     return show(
+      // Same (tag, id) as the system-shown push and the local fallback, so a
+      // festival wish is never shown twice.
+      id: m.data['type'] == 'festival' ? festivalWishId : null,
       title: title,
       body: m.notification?.body ?? m.data['body'] as String? ?? '',
       kind: NotificationKind.fromType(m.data['type'] as String?),

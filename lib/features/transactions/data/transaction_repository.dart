@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/failures.dart';
 import '../../../core/utils/app_clock.dart';
@@ -21,6 +22,12 @@ class TransactionPage {
 class TransactionRepository {
   TransactionRepository(this._db);
   final FirebaseFirestore _db;
+
+  /// Bumped after every write made through this repository (add, edit,
+  /// delete, sync upload, clean-ups). Lists that load pages on demand (the
+  /// Activity tab) listen to it and refresh themselves.
+  final ValueNotifier<int> changes = ValueNotifier(0);
+  void _changed() => changes.value++;
 
   /// Hard cap for date-scoped dashboard queries; never load whole collection.
   static const rangeLimit = 2500;
@@ -133,6 +140,7 @@ class TransactionRepository {
     if (e.op == OutboxEntry.create) {
       final tx = TransactionMapper.fromMap(e.payload, id: e.txId);
       await ref.set(TransactionMapper.toFirestore(tx));
+      _changed();
     } else {
       // Owner merges may also fill details the first message lacked.
       final fill = {
@@ -179,6 +187,7 @@ class TransactionRepository {
         if (t.status == TxStatus.needsReview && category.id != Categories.others.id) 'status': TxStatus.success.name,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      _changed();
     } catch (e) {
       throw ErrorHandler.map(e);
     }
@@ -236,6 +245,7 @@ class TransactionRepository {
       },
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    _changed();
     return true;
   }
 
@@ -275,6 +285,7 @@ class TransactionRepository {
           // Not ours to edit — skip.
         }
       }
+      if (changed > 0) _changed();
       return changed;
     } catch (e) {
       throw ErrorHandler.map(e);
@@ -301,17 +312,20 @@ class TransactionRepository {
       await batch.commit();
       done += changes.skip(i).take(400).length;
     }
+    if (done > 0) _changed();
     return done;
   }
 
-  Future<void> setStatus(String id, TxStatus status) => _col.doc(id).update({'status': status.name, 'updatedAt': FieldValue.serverTimestamp()});
+  Future<void> setStatus(String id, TxStatus status) =>
+      _col.doc(id).update({'status': status.name, 'updatedAt': FieldValue.serverTimestamp()}).then((_) => _changed());
 
   Future<void> setInternalTransfer(String id, bool value) =>
-      _col.doc(id).update({'isInternalTransfer': value, 'updatedAt': FieldValue.serverTimestamp()});
+      _col.doc(id).update({'isInternalTransfer': value, 'updatedAt': FieldValue.serverTimestamp()}).then((_) => _changed());
 
   Future<void> createManual(FinancialTransaction t) async {
     try {
       await _col.doc(t.transactionId).set(TransactionMapper.toFirestore(t));
+      _changed();
     } catch (e) {
       throw ErrorHandler.map(e);
     }
@@ -337,6 +351,7 @@ class TransactionRepository {
     try {
       await _col.doc(id).collection('private').doc(uid).delete();
       await _col.doc(id).delete();
+      _changed();
     } catch (e) {
       throw ErrorHandler.map(e);
     }

@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -259,3 +260,14 @@ Future<void> signOutAndUnregister(WidgetRef ref) async {
   await ref.read(notificationServiceProvider).unregister();
   await ref.read(authRepositoryProvider).signOut();
 }
+
+/// Installed app version as "1.0.1 (20270101)" — the `version:` line of
+/// pubspec.yaml that this build was made from. Null if it can't be read.
+final appVersionProvider = FutureProvider<String?>((ref) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    return info.buildNumber.isEmpty ? info.version : '${info.version} (${info.buildNumber})';
+  } catch (_) {
+    return null;
+  }
+});

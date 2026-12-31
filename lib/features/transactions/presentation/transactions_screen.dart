@@ -76,7 +76,50 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     _search.text = widget.search ?? '';
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) _loadMore();
+      _lifted.value = _scroll.position.pixels > 4;
     });
+    // A transaction was added, edited or deleted (here or by a sync): show it
+    // without a manual refresh.
+    _changes = ref.read(transactionRepositoryProvider).changes..addListener(_onDataChanged);
+  }
+
+  /// True once the list has scrolled under the header. At the top the title
+  /// and filters sit directly on the page (one seamless surface); when
+  /// scrolled, both get the same frosted backing so they still read as one.
+  final _lifted = ValueNotifier(false);
+
+  ValueNotifier<int>? _changes;
+  Timer? _changeDebounce;
+
+  void _onDataChanged() {
+    // A sync writes many records in a row: refresh once it goes quiet.
+    _changeDebounce?.cancel();
+    _changeDebounce = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) _refreshQuietly();
+    });
+  }
+
+  /// Reloads the first page in place (no blank list / loader flash), keeping
+  /// the current filter.
+  Future<void> _refreshQuietly() async {
+    final wid = ref.read(activeWorkspaceIdProvider);
+    if (wid == null) return;
+    final gen = ++_generation;
+    try {
+      final page = await ref.read(transactionRepositoryProvider).page(wid, _filter);
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(DuplicateDetector.collapse(page.items));
+        _cursor = page.cursor;
+        _hasMore = page.hasMore;
+        _error = null;
+        _loading = false;
+      });
+    } catch (_) {
+      // Keep what's on screen; pull-to-refresh still works.
+    }
   }
 
   TransactionFilter _initialFilter() {
@@ -115,6 +158,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   @override
   void dispose() {
+    _lifted.dispose();
+    _changes?.removeListener(_onDataChanged);
+    _changeDebounce?.cancel();
     _scroll.dispose();
     _search.dispose();
     _debounce?.cancel();
@@ -271,6 +317,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Activity'),
+        flexibleSpace: _HeaderBacking(lifted: _lifted),
         actions: [
           IconButton(onPressed: () => context.push(Routes.addTransaction), icon: const Icon(Icons.add_circle_outline_rounded), tooltip: 'Add manually'),
         ],
@@ -285,6 +332,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             SliverPersistentHeader(
               floating: true,
               delegate: _FilterBarDelegate(
+                lifted: _lifted,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Column(children: [
@@ -497,7 +545,8 @@ class _SelectionHeader extends StatelessWidget {
 }
 
 class _FilterBarDelegate extends SliverPersistentHeaderDelegate {
-  _FilterBarDelegate({required this.child});
+  _FilterBarDelegate({required this.child, required this.lifted});
+  final ValueNotifier<bool> lifted;
   final Widget child;
 
   // 4 + 44 + 8 + 34 + 8 + 32 + 8
@@ -510,10 +559,43 @@ class _FilterBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      FrostedBar(child: Material(type: MaterialType.transparency, child: child));
+      Stack(fit: StackFit.expand, children: [
+        _HeaderBacking(lifted: lifted, edge: true),
+        Material(type: MaterialType.transparency, child: child),
+      ]);
 
   @override
   bool shouldRebuild(covariant _FilterBarDelegate old) => true;
+}
+
+/// Shared backing for the Activity title bar and the filter bar: nothing at
+/// the top of the list (they sit on the page itself), a frosted panel once
+/// the list scrolls underneath. [edge] adds a soft shadow line along the
+/// bottom — used on the lower of the two bars only, so together they look
+/// like a single header.
+class _HeaderBacking extends StatelessWidget {
+  const _HeaderBacking({required this.lifted, this.edge = false});
+  final ValueNotifier<bool> lifted;
+  final bool edge;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: lifted,
+        builder: (context, on, _) => IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: on ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: Stack(fit: StackFit.expand, children: [
+              const FrostedBar(child: SizedBox.expand()),
+              if (edge)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(height: 1, color: (context.isDark ? Colors.white : AppColors.navy).withValues(alpha: 0.08)),
+                ),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _FilterButton extends StatelessWidget {

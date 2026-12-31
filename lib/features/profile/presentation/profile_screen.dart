@@ -91,6 +91,7 @@ class ProfileScreen extends ConsumerWidget {
           _Item(Icons.savings_outlined, 'Savings plan', () => context.push(Routes.savingsPlan)),
           _Item(Icons.notifications_none_rounded, 'Notification preferences', () => context.push(Routes.notificationSettings)),
           _Item(Icons.fingerprint_rounded, 'App lock', () => context.push(Routes.appLock)),
+          _Item(Icons.celebration_outlined, 'Festival themes', () => context.push(Routes.festivals)),
           _Item(Icons.add_card_rounded, 'Add transaction manually', () => context.push(Routes.addTransaction)),
         ]),
         const SizedBox(height: 14),
@@ -125,7 +126,16 @@ class ProfileScreen extends ConsumerWidget {
           _Item(Icons.delete_forever_outlined, 'Delete my data', () => _deleteData(context, ref), color: AppColors.expense),
         ]),
         const SizedBox(height: 20),
-        Center(child: Text('Smart Spend Tracker • v1.0.0', style: context.text.bodySmall?.copyWith(color: context.secondaryText))),
+        // Real installed version (from pubspec.yaml at build time), not typed by hand.
+        Center(
+          child: Text(
+            switch (ref.watch(appVersionProvider).value) {
+              final v? => 'Smart Spend Tracker • v$v',
+              null => 'Smart Spend Tracker',
+            },
+            style: context.text.bodySmall?.copyWith(color: context.secondaryText),
+          ),
+        ),
       ]),
     );
   }

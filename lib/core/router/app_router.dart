@@ -30,6 +30,7 @@ import '../../features/upcoming/domain/recurring_expense.dart';
 import '../../features/upcoming/presentation/recurring_edit_screen.dart';
 import '../../features/upcoming/presentation/upcoming_screen.dart';
 import '../../features/budget/presentation/budget_screen.dart';
+import '../../features/festival/presentation/festival_settings_screen.dart';
 import '../../features/savings/presentation/savings_plan_screen.dart';
 import '../../features/security/presentation/app_lock_settings_screen.dart';
 import '../di/providers.dart';
@@ -86,6 +87,7 @@ abstract final class Routes {
   static const budget = '/profile/budget';
   static const savingsPlan = '/insights/plan';
   static const appLock = '/profile/app-lock';
+  static const festivals = '/profile/festivals';
 
   /// Savings plan for a month or a year.
   static String savingsPlanFor(DateRangePeriod period) => Uri(path: savingsPlan, queryParameters: period.toQuery()).toString();
@@ -179,6 +181,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.notificationSettings, builder: (_, __) => const NotificationSettingsScreen()),
       GoRoute(path: Routes.sources, builder: (_, __) => const ConnectedSourcesScreen()),
       GoRoute(path: Routes.appLock, builder: (_, __) => const AppLockSettingsScreen()),
+      GoRoute(path: Routes.festivals, builder: (_, __) => const FestivalSettingsScreen()),
       GoRoute(path: Routes.savingsPlan, builder: (_, s) => SavingsPlanScreen(period: DateRangePeriod.fromQuery(s.uri.queryParameters))),
       GoRoute(path: Routes.budget, builder: (_, s) => BudgetScreen(month: BudgetScreen.parseMonth(s.uri.queryParameters['month']))),
       StatefulShellRoute.indexedStack(

@@ -105,6 +105,7 @@ abstract final class NotificationPrefKeys {
   static const budget = 'budget';
   static const savingsPlan = 'savingsPlan';
   static const moneyTips = 'moneyTips';
+  static const festivalWishes = 'festivalWishes';
 
   static const labels = {
     newTransaction: 'New transaction detected',
@@ -117,5 +118,6 @@ abstract final class NotificationPrefKeys {
     budget: 'Monthly budget alerts (30%, 50%, 70%, 80%, 90% and over budget)',
     savingsPlan: 'Savings plan updates (plan ready, off pace, plan crossed)',
     moneyTips: 'Daily money tips (spending limit, progress, saving advice)',
+    festivalWishes: 'Festival wishes (Pongal, Deepavali, Eid, Christmas, New Year…)',
   };
 }
